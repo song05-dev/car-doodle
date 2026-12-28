@@ -1,0 +1,2437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#eef2f7">
+<title>涂鸦小画家 · 车机涂鸦小游戏</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef2f7;
+    --bg-2: #e2e8f0;
+    --surface: #ffffff;
+    --surface-2: #f5f8fc;
+    --text: #172033;
+    --muted: #5b6b83;
+    --border: #d2dce9;
+    --accent: #2563eb;
+    --accent-text: #ffffff;
+    --accent-soft: #dbeafe;
+    --danger: #dc3159;
+    --shadow: 0 8px 24px rgba(23, 32, 51, .10);
+    --paper: #fffdf8;
+    --grid: rgba(62, 88, 126, .12);
+    --frame: rgba(62, 88, 126, .22);
+    --ink: #172033;
+    --radius: clamp(10px, 1.8vmin, 18px);
+    font-size: clamp(13px, 2.05vmin, 19px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1621;
+      --bg-2: #172334;
+      --surface: #1b283a;
+      --surface-2: #223146;
+      --text: #eef4ff;
+      --muted: #9eb0c9;
+      --border: #32445e;
+      --accent: #6aa6ff;
+      --accent-text: #0b1729;
+      --accent-soft: #1e3455;
+      --danger: #ff6b8b;
+      --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+      --paper: #182232;
+      --grid: rgba(176, 206, 248, .12);
+      --frame: rgba(176, 206, 248, .26);
+      --ink: #f1f6ff;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--bg), var(--bg-2));
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: clamp(9px, 1.4vmin, 14px);
+    transition: background .15s, border-color .15s, transform .08s;
+  }
+  button:active { transform: scale(.97); }
+  button.primary {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  button.ghost { background: var(--surface-2); }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  button.gp-focus { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .app {
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, 1.25vmin, 14px);
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+    overflow: hidden;
+  }
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.4vmin, 16px);
+    min-width: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: clamp(7px, 1vmin, 12px);
+    flex: 0 0 auto;
+  }
+  .brand-mark {
+    width: clamp(30px, 4.6vmin, 44px);
+    height: clamp(30px, 4.6vmin, 44px);
+    border-radius: 13px;
+    background: linear-gradient(135deg, #2563eb, #7c3aed 55%, #f97316);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: clamp(15px, 2.4vmin, 22px);
+    letter-spacing: -1px;
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-text strong { font-size: clamp(15px, 2.3vmin, 22px); white-space: nowrap; }
+  .brand-text span { font-size: clamp(10px, 1.35vmin, 13px); color: var(--muted); white-space: nowrap; }
+  .tabs {
+    display: flex;
+    gap: clamp(5px, .8vmin, 10px);
+    flex: 0 0 auto;
+  }
+  .tabs button {
+    padding: clamp(8px, 1.2vmin, 13px) clamp(12px, 1.8vmin, 22px);
+    min-height: clamp(42px, 6.2vmin, 56px);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tabs button.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+  .top-actions {
+    margin-left: auto;
+    display: flex;
+    gap: clamp(6px, .9vmin, 10px);
+    flex: 0 0 auto;
+  }
+  .icon-btn {
+    min-width: clamp(44px, 6.4vmin, 62px);
+    min-height: clamp(42px, 6.2vmin, 56px);
+    padding: 0 clamp(8px, 1.2vmin, 14px);
+    font-size: clamp(12px, 1.55vmin, 15px);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .hud {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.3vmin, 16px);
+    min-width: 0;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: clamp(6px, .9vmin, 10px);
+    padding: clamp(6px, 1vmin, 10px) clamp(10px, 1.5vmin, 18px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    min-height: clamp(36px, 5.2vmin, 48px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chip .label { color: var(--muted); font-size: clamp(11px, 1.45vmin, 14px); }
+  .chip .value { font-weight: 700; font-size: clamp(13px, 1.85vmin, 18px); }
+  .chip.prompt { flex: 0 1 auto; max-width: 48%; }
+  .chip.prompt .value { overflow: hidden; text-overflow: ellipsis; }
+  .hud-spacer { flex: 1 1 auto; }
+  .workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    gap: clamp(8px, 1.25vmin, 14px);
+  }
+  .toolrail {
+    flex: 0 0 clamp(152px, 17.5vmin, 224px);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1.1vmin, 12px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: clamp(9px, 1.3vmin, 15px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-shadow: var(--shadow);
+  }
+  .tool-group { display: flex; flex-direction: column; gap: clamp(6px, .8vmin, 9px); }
+  .group-title {
+    font-size: clamp(10px, 1.35vmin, 13px);
+    color: var(--muted);
+    font-weight: 700;
+    letter-spacing: .04em;
+  }
+  .tool-row { display: flex; gap: clamp(5px, .7vmin, 8px); }
+  .tool-row button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: clamp(42px, 6vmin, 54px);
+    padding: clamp(5px, .7vmin, 9px);
+    font-size: clamp(12px, 1.5vmin, 15px);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tool-row button.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+  .category-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(4px, .5vmin, 6px);
+  }
+  .category-btn {
+    padding: clamp(4px, .55vmin, 7px) clamp(6px, .8vmin, 10px);
+    min-height: clamp(26px, 3.8vmin, 34px);
+    font-size: clamp(10px, 1.25vmin, 12px);
+    font-weight: 600;
+    border-radius: 8px;
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+  .category-btn.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+  .template-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: clamp(5px, .7vmin, 8px);
+    max-height: clamp(140px, 27vmin, 230px);
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .template-btn {
+    padding: 3px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: var(--surface-2);
+  }
+  .template-btn img {
+    width: 100%;
+    aspect-ratio: 600 / 420;
+    object-fit: contain;
+    border-radius: 7px;
+    display: block;
+  }
+  .template-btn span {
+    font-size: clamp(10px, 1.25vmin, 12px);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .template-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(6px, .8vmin, 9px);
+  }
+  .swatch {
+    min-height: clamp(40px, 5.8vmin, 54px);
+    border-radius: clamp(8px, 1.1vmin, 12px);
+    border: 2px solid var(--border);
+    padding: 0;
+    position: relative;
+  }
+  .swatch.active { outline: 3px solid var(--accent); outline-offset: 2px; border-color: var(--surface); }
+  .swatch.rainbow {
+    background: conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #6366f1, #ec4899, #ef4444);
+  }
+  .swatch.ink { background: var(--ink); }
+  .rail-actions { display: flex; flex-direction: column; gap: clamp(5px, .7vmin, 8px); }
+  .rail-actions button {
+    min-height: clamp(40px, 5.8vmin, 52px);
+    font-size: clamp(12px, 1.5vmin, 15px);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rail-tip {
+    margin-top: auto;
+    padding: clamp(7px, 1vmin, 10px);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: clamp(10px, 1.3vmin, 13px);
+    line-height: 1.5;
+  }
+  .stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--paper);
+    box-shadow: var(--shadow);
+  }
+  #board {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+  .stage-badge {
+    position: absolute;
+    top: clamp(8px, 1.2vmin, 14px);
+    left: clamp(8px, 1.2vmin, 14px);
+    padding: clamp(5px, .8vmin, 9px) clamp(9px, 1.3vmin, 15px);
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: clamp(11px, 1.4vmin, 14px);
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  }
+  .portrait-hint {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: clamp(8px, 1.2vmin, 14px);
+    transform: translateX(-50%);
+    padding: clamp(6px, .9vmin, 10px) clamp(12px, 1.7vmin, 20px);
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    font-size: clamp(11px, 1.45vmin, 14px);
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .app.portrait .portrait-hint { display: block; }
+  .app.portrait .stage-badge { display: none; }
+  .app.portrait .toolrail { flex-basis: clamp(116px, 24vmin, 168px); }
+  .bottombar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.2vmin, 14px);
+    min-width: 0;
+  }
+  .bottombar .tip {
+    color: var(--muted);
+    font-size: clamp(11px, 1.45vmin, 14px);
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bottom-actions { margin-left: auto; display: flex; gap: clamp(6px, .9vmin, 10px); flex: 0 0 auto; }
+  .bottom-actions button {
+    min-height: clamp(42px, 6.2vmin, 56px);
+    padding: 0 clamp(12px, 1.8vmin, 24px);
+    font-size: clamp(12px, 1.6vmin, 16px);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(64px, 10vmin, 96px);
+    transform: translateX(-50%);
+    max-width: min(86vw, 640px);
+    padding: clamp(9px, 1.3vmin, 14px) clamp(14px, 2vmin, 24px);
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--surface);
+    font-size: clamp(12px, 1.6vmin, 15px);
+    font-weight: 600;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+    z-index: 30;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 14, 24, .58);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    z-index: 20;
+  }
+  .overlay.open { display: flex; }
+  .dialog {
+    width: min(92vw, 760px);
+    max-height: 84vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: clamp(14px, 2.2vmin, 22px);
+    padding: clamp(16px, 2.6vmin, 30px);
+    box-shadow: var(--shadow);
+  }
+  .dialog-head { display: flex; align-items: center; gap: 12px; margin-bottom: clamp(12px, 1.8vmin, 20px); }
+  .dialog-head h2 { margin: 0; font-size: clamp(18px, 2.7vmin, 26px); }
+  .dialog-head .close { margin-left: auto; min-width: clamp(42px, 6vmin, 54px); min-height: clamp(42px, 6vmin, 54px); font-weight: 700; }
+  .dialog p { color: var(--muted); line-height: 1.7; font-size: clamp(12px, 1.65vmin, 15px); margin: .4em 0; }
+  .dialog ul { color: var(--muted); line-height: 1.8; font-size: clamp(12px, 1.6vmin, 15px); padding-left: 1.4em; margin: .5em 0; }
+  .dialog-actions { display: flex; flex-wrap: wrap; gap: clamp(8px, 1.2vmin, 12px); margin-top: clamp(14px, 2vmin, 22px); }
+  .dialog-actions button { min-height: clamp(44px, 6.2vmin, 56px); padding: 0 clamp(14px, 2vmin, 26px); font-weight: 700; }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: clamp(8px, 1.2vmin, 14px);
+  }
+  .gallery-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+  }
+  .gallery-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: var(--paper); display: block; }
+  .gallery-card .meta { padding: 8px 10px; display: flex; align-items: center; gap: 6px; font-size: clamp(11px, 1.4vmin, 13px); }
+  .gallery-card .meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gallery-card .meta button { margin-left: auto; min-width: 34px; min-height: 34px; font-size: 12px; color: var(--danger); }
+  .gallery-empty { padding: 26px 10px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">涂</div>
+      <div class="brand-text"><strong>涂鸦小画家</strong><span>理想汽车车机 · 随手画一画</span></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button id="tabColoring" class="active" role="tab" aria-selected="true">卡通涂色</button>
+      <button id="tabFree" role="tab" aria-selected="false">自由涂鸦</button>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnSound">声音：开</button>
+      <button class="icon-btn" id="btnFullscreen">全屏</button>
+      <button class="icon-btn" id="btnHelp">帮助</button>
+      <button class="icon-btn" id="btnPause">暂停</button>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="chip prompt"><span class="label">当前</span><span class="value" id="hudPrompt">准备开始</span></div>
+    <div class="chip"><span class="label" id="lblScore">已涂</span><span class="value" id="hudScore">0/0</span></div>
+    <div class="chip"><span class="label" id="lblBest">完成度</span><span class="value" id="hudBest">0%</span></div>
+    <div class="hud-spacer"></div>
+    <div class="chip"><span class="label">画廊</span><span class="value" id="hudGallery">0 幅</span></div>
+  </div>
+
+  <div class="workspace">
+    <aside class="toolrail" aria-label="绘画工具栏">
+      <div class="tool-group" id="templateGroup">
+        <div class="group-title">卡通画分类</div>
+        <div class="category-grid" id="categoryGrid"></div>
+        <div class="template-grid" id="templateGrid"></div>
+      </div>
+      <div class="tool-group">
+        <div class="group-title">工具</div>
+        <div class="tool-row">
+          <button id="toolBrush" class="active">画笔</button>
+          <button id="toolEraser">橡皮</button>
+        </div>
+      </div>
+      <div class="tool-group" id="sizeGroup">
+        <div class="group-title">笔触粗细</div>
+        <div class="tool-row">
+          <button class="size-btn" data-size="10">细</button>
+          <button class="size-btn active" data-size="20">中</button>
+          <button class="size-btn" data-size="38">粗</button>
+        </div>
+      </div>
+      <div class="tool-group">
+        <div class="group-title">颜色</div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="tool-group">
+        <div class="group-title">操作</div>
+        <div class="rail-actions">
+          <button id="btnDemo">示例配色</button>
+          <button id="btnUndo">撤销一步</button>
+          <button id="btnClear">清空颜色</button>
+          <button id="btnSave">保存到画廊</button>
+        </div>
+      </div>
+      <div class="rail-tip">支持手指触摸、蓝牙手柄；横屏、分屏、深浅色自动适配。</div>
+    </aside>
+
+    <section class="stage" id="stage">
+      <canvas id="board"></canvas>
+      <div class="stage-badge" id="stageBadge">用手指直接涂鸦</div>
+      <div class="portrait-hint">建议横屏使用 · 当前仍可继续游玩</div>
+    </section>
+  </div>
+
+  <div class="bottombar">
+    <div class="tip" id="bottomTip">提示：先选颜色，再轻点卡通画的任意区域上色；点「示例配色」可一键套用。</div>
+    <div class="bottom-actions">
+      <button id="btnSkip">换一张</button>
+      <button id="btnGallery">看画廊</button>
+      <button id="btnSubmit" class="primary">保存画作</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+  <div class="dialog" id="dialog"></div>
+</div>
+
+<audio id="bgm" loop preload="auto"></audio>
+
+<script>
+(() => {
+  'use strict';
+
+  const LOGICAL_W = 1280;
+  const LOGICAL_H = 720;
+  const STORE_KEY = 'li_auto_doodle_game_v1';
+  const COLORS = [
+    { id: 'ink', label: '墨色' },
+    { id: '#ef4444', label: '红' },
+    { id: '#f97316', label: '橙' },
+    { id: '#eab308', label: '黄' },
+    { id: '#22c55e', label: '绿' },
+    { id: '#06b6d4', label: '青' },
+    { id: '#3b82f6', label: '蓝' },
+    { id: '#8b5cf6', label: '紫' },
+    { id: '#ec4899', label: '粉' },
+    { id: 'rainbow', label: '彩虹' }
+  ];
+  const FILL_COLORS = COLORS.filter(c => c.id !== 'ink' && c.id !== 'rainbow')
+    .concat([{ id: '#fde047', label: '明黄' }, { id: '#fda4af', label: '浅粉' }, { id: '#bae6fd', label: '天蓝' }, { id: '#a7f3d0', label: '薄荷' }]);
+  const CATEGORIES = [
+    { id: 'vehicle', name: '交通工具' },
+    { id: 'animal', name: '可爱动物' },
+    { id: 'food', name: '美味食物' },
+    { id: 'scene', name: '风景建筑' },
+    { id: 'space', name: '太空奇趣' },
+    { id: 'life', name: '生活好物' }
+  ];
+
+  const P = {
+    ellipse(cx, cy, rx, ry) {
+      const k = 0.5522847498;
+      return `M ${cx - rx} ${cy} C ${cx - rx} ${cy - ry * k} ${cx - rx * k} ${cy - ry} ${cx} ${cy - ry} C ${cx + rx * k} ${cy - ry} ${cx + rx} ${cy - ry * k} ${cx + rx} ${cy} C ${cx + rx} ${cy + ry * k} ${cx + rx * k} ${cy + ry} ${cx} ${cy + ry} C ${cx - rx * k} ${cy + ry} ${cx - rx} ${cy + ry * k} ${cx - rx} ${cy} Z`;
+    },
+    circle(cx, cy, r) { return this.ellipse(cx, cy, r, r); },
+    rotEllipse(cx, cy, rx, ry, deg) {
+      const a = deg * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), k = 0.5522847498;
+      const pt = (x, y) => (cx + x * cos - y * sin).toFixed(1) + ' ' + (cy + x * sin + y * cos).toFixed(1);
+      return `M ${pt(-rx, 0)} C ${pt(-rx, -ry * k)} ${pt(-rx * k, -ry)} ${pt(0, -ry)} C ${pt(rx * k, -ry)} ${pt(rx, -ry * k)} ${pt(rx, 0)} C ${pt(rx, ry * k)} ${pt(rx * k, ry)} ${pt(0, ry)} C ${pt(-rx * k, ry)} ${pt(-rx, ry * k)} ${pt(-rx, 0)} Z`;
+    },
+    rect(x, y, w, h, r = 0) {
+      if (!r) return `M ${x} ${y} H ${x + w} V ${y + h} H ${x} Z`;
+      return `M ${x + r} ${y} H ${x + w - r} Q ${x + w} ${y} ${x + w} ${y + r} V ${y + h - r} Q ${x + w} ${y + h} ${x + w - r} ${y + h} H ${x + r} Q ${x} ${y + h} ${x} ${y + h - r} V ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
+    },
+    poly(pts) { return 'M ' + pts.map(p => p.join(' ')).join(' L ') + ' Z'; }
+  };
+
+  const TEMPLATES = [
+    {
+      id: 'car', name: '小汽车', category: 'vehicle',
+      areas: [
+        { id: 'body', d: 'M 105 270 L 105 215 Q 105 195 130 195 L 175 195 L 215 140 Q 228 125 248 125 L 372 125 Q 392 125 405 140 L 445 195 L 490 195 Q 515 195 515 215 L 515 270 Q 515 285 495 285 L 125 285 Q 105 285 105 270 Z', ex: '#f97316' },
+        { id: 'windowL', d: P.poly([[222, 195], [250, 145], [300, 145], [300, 195]]), ex: '#7dd3fc' },
+        { id: 'windowR', d: P.poly([[312, 145], [370, 145], [410, 195], [312, 195]]), ex: '#7dd3fc' },
+        { id: 'wheelL', d: P.circle(175, 285, 42), ex: '#334155' },
+        { id: 'wheelR', d: P.circle(445, 285, 42), ex: '#334155' },
+        { id: 'hubL', d: P.circle(175, 285, 18), ex: '#fde047' },
+        { id: 'hubR', d: P.circle(445, 285, 18), ex: '#fde047' },
+        { id: 'headlight', d: P.rect(482, 215, 28, 22, 8), ex: '#fef08a' },
+        { id: 'taillight', d: P.rect(110, 215, 22, 22, 8), ex: '#ef4444' }
+      ],
+      decor: [
+        { d: 'M 306 195 L 306 275', w: 3.5 },
+        { d: 'M 322 232 H 342', w: 4 },
+        { d: 'M 90 355 Q 300 372 510 355', w: 4 }
+      ]
+    },
+    {
+      id: 'cat', name: '小猫', category: 'animal',
+      areas: [
+        { id: 'tail', d: 'M 395 345 Q 480 360 485 295 Q 488 258 455 255 L 445 282 Q 460 282 460 298 Q 458 332 392 318 Z', ex: '#fbbf24' },
+        { id: 'body', d: P.ellipse(300, 335, 105, 78), ex: '#fbbf24' },
+        { id: 'belly', d: P.ellipse(300, 348, 60, 50), ex: '#fff7ed' },
+        { id: 'earL', d: P.poly([[175, 160], [190, 78], [250, 135]]), ex: '#fbbf24' },
+        { id: 'earR', d: P.poly([[425, 160], [410, 78], [350, 135]]), ex: '#fbbf24' },
+        { id: 'innerEarL', d: P.poly([[192, 142], [200, 98], [236, 134]]), ex: '#fda4af' },
+        { id: 'innerEarR', d: P.poly([[408, 142], [400, 98], [364, 134]]), ex: '#fda4af' },
+        { id: 'head', d: P.ellipse(300, 195, 132, 112), ex: '#fbbf24' },
+        { id: 'cheekL', d: P.ellipse(225, 228, 28, 18), ex: '#fda4af' },
+        { id: 'cheekR', d: P.ellipse(375, 228, 28, 18), ex: '#fda4af' },
+        { id: 'muzzle', d: P.ellipse(300, 232, 52, 34), ex: '#fff7ed' },
+        { id: 'nose', d: P.poly([[288, 220], [312, 220], [300, 234]]), ex: '#f472b6' }
+      ],
+      decor: [
+        { d: 'M 242 185 Q 255 170 268 185', w: 5 },
+        { d: 'M 332 185 Q 345 170 358 185', w: 5 },
+        { d: 'M 300 234 Q 288 250 274 244', w: 3.5 },
+        { d: 'M 300 234 Q 312 250 326 244', w: 3.5 },
+        { d: 'M 210 225 L 165 215', w: 3 }, { d: 'M 210 238 L 165 242', w: 3 },
+        { d: 'M 390 225 L 435 215', w: 3 }, { d: 'M 390 238 L 435 242', w: 3 }
+      ]
+    },
+    {
+      id: 'rocket', name: '小火箭', category: 'space',
+      areas: [
+        { id: 'flameOuter', d: 'M 265 345 Q 300 420 335 345 Z', ex: '#f97316' },
+        { id: 'flameInner', d: 'M 282 345 Q 300 392 318 345 Z', ex: '#fde047' },
+        { id: 'finL', d: P.poly([[232, 250], [165, 335], [165, 365], [232, 340]]), ex: '#ef4444' },
+        { id: 'finR', d: P.poly([[368, 250], [435, 335], [435, 365], [368, 340]]), ex: '#ef4444' },
+        { id: 'body', d: 'M 300 55 Q 372 125 372 250 L 372 340 L 228 340 L 228 250 Q 228 125 300 55 Z', ex: '#e2e8f0' },
+        { id: 'nose', d: 'M 300 55 Q 345 100 362 145 L 238 145 Q 255 100 300 55 Z', ex: '#ef4444' },
+        { id: 'band', d: P.rect(228, 305, 144, 35), ex: '#3b82f6' },
+        { id: 'window', d: P.circle(300, 215, 42), ex: '#7dd3fc' }
+      ],
+      decor: [
+        { d: 'M 284 196 Q 292 188 302 188', w: 4 },
+        { d: 'M 115 110 L 115 130', w: 3 }, { d: 'M 105 120 L 125 120', w: 3 },
+        { d: 'M 495 140 L 495 160', w: 3 }, { d: 'M 485 150 L 505 150', w: 3 },
+        { d: 'M 470 75 L 470 89', w: 3 }, { d: 'M 463 82 L 477 82', w: 3 }
+      ]
+    },
+    {
+      id: 'icecream', name: '冰淇淋', category: 'food',
+      areas: [
+        { id: 'cone', d: P.poly([[220, 225], [380, 225], [300, 395]]), ex: '#fbbf24' },
+        { id: 'scoop1', d: P.ellipse(300, 220, 88, 68), ex: '#f9a8d4' },
+        { id: 'scoop2', d: P.ellipse(300, 145, 70, 62), ex: '#a7f3d0' },
+        { id: 'syrup', d: 'M 235 130 Q 255 110 300 108 Q 345 110 365 130 Q 375 155 355 165 Q 340 180 325 165 Q 310 190 290 170 Q 270 185 255 165 Q 235 165 235 130 Z', ex: '#ef4444' },
+        { id: 'cherry', d: P.circle(300, 78, 22), ex: '#ef4444' }
+      ],
+      decor: [
+        { d: 'M 300 58 Q 312 38 330 35', w: 4 },
+        { d: 'M 245 255 L 345 340', w: 2.5 }, { d: 'M 275 235 L 360 315', w: 2.5 },
+        { d: 'M 355 255 L 255 340', w: 2.5 }, { d: 'M 325 235 L 240 315', w: 2.5 },
+        { d: 'M 265 205 L 275 197', w: 4 }, { d: 'M 330 205 L 340 197', w: 4 }
+      ]
+    },
+    {
+      id: 'house', name: '小房子', category: 'scene',
+      areas: [
+        { id: 'sun', d: P.circle(515, 75, 38), ex: '#fde047' },
+        { id: 'grass', d: P.rect(0, 370, 600, 50), ex: '#86efac' },
+        { id: 'treeTrunk', d: P.rect(70, 290, 28, 82), ex: '#b45309' },
+        { id: 'treeCrown', d: P.ellipse(84, 268, 52, 52), ex: '#22c55e' },
+        { id: 'chimney', d: P.rect(380, 95, 42, 70), ex: '#f87171' },
+        { id: 'roof', d: P.poly([[125, 215], [300, 75], [475, 215]]), ex: '#ef4444' },
+        { id: 'wall', d: P.rect(160, 210, 280, 165), ex: '#fef3c7' },
+        { id: 'door', d: P.rect(268, 280, 64, 95, 8), ex: '#a855f7' },
+        { id: 'windowL', d: P.rect(195, 240, 55, 55, 6), ex: '#7dd3fc' },
+        { id: 'windowR', d: P.rect(350, 240, 55, 55, 6), ex: '#7dd3fc' }
+      ],
+      decor: [
+        { d: 'M 222 240 V 295', w: 3 }, { d: 'M 195 267 H 250', w: 3 },
+        { d: 'M 377 240 V 295', w: 3 }, { d: 'M 350 267 H 405', w: 3 },
+        { d: P.circle(320, 330, 4), w: 2, fill: true },
+        { d: 'M 515 20 V 30', w: 3.5 }, { d: 'M 515 120 V 130', w: 3.5 },
+        { d: 'M 460 75 H 470', w: 3.5 }, { d: 'M 560 75 H 570', w: 3.5 },
+        { d: 'M 395 80 Q 408 68 400 55', w: 3 }
+      ]
+    },
+    {
+      id: 'flower', name: '小花朵', category: 'scene',
+      areas: [
+        { id: 'stem', d: 'M 292 220 Q 295 300 300 350 L 310 350 Q 305 300 308 220 Z', ex: '#22c55e' },
+        { id: 'leafL', d: 'M 300 315 Q 235 275 210 310 Q 235 350 300 325 Z', ex: '#4ade80' },
+        { id: 'leafR', d: 'M 305 335 Q 370 295 395 330 Q 370 370 305 345 Z', ex: '#4ade80' },
+        { id: 'pot', d: P.poly([[245, 350], [355, 350], [338, 400], [262, 400]]), ex: '#fb923c' },
+        { id: 'rim', d: P.rect(238, 335, 124, 18, 6), ex: '#f97316' },
+        { id: 'petal1', d: P.rotEllipse(300, 102, 42, 62, 0), ex: '#f9a8d4' },
+        { id: 'petal2', d: P.rotEllipse(359, 136, 42, 62, 60), ex: '#fda4af' },
+        { id: 'petal3', d: P.rotEllipse(359, 204, 42, 62, 120), ex: '#f9a8d4' },
+        { id: 'petal4', d: P.rotEllipse(300, 238, 42, 62, 180), ex: '#fda4af' },
+        { id: 'petal5', d: P.rotEllipse(241, 204, 42, 62, 240), ex: '#f9a8d4' },
+        { id: 'petal6', d: P.rotEllipse(241, 136, 42, 62, 300), ex: '#fda4af' },
+        { id: 'center', d: P.circle(300, 170, 46), ex: '#fde047' }
+      ],
+      decor: [
+        { d: 'M 282 162 Q 288 155 294 162', w: 3.5 },
+        { d: 'M 306 162 Q 312 155 318 162', w: 3.5 },
+        { d: 'M 288 182 Q 300 194 312 182', w: 3.5 }
+      ]
+    },
+    {
+      id: 'fish', name: '小鱼', category: 'animal',
+      areas: [
+        { id: 'tail', d: 'M 190 210 L 110 145 Q 95 210 110 275 Z', ex: '#0284c7' },
+        { id: 'finTop', d: 'M 260 145 Q 300 95 345 140 Z', ex: '#7dd3fc' },
+        { id: 'finBottom', d: 'M 260 275 Q 300 325 345 280 Z', ex: '#7dd3fc' },
+        { id: 'body', d: 'M 175 210 Q 240 120 360 130 Q 465 140 480 210 Q 465 280 360 290 Q 240 300 175 210 Z', ex: '#38bdf8' },
+        { id: 'sideFin', d: 'M 300 215 Q 345 250 375 220 Q 340 195 300 215 Z', ex: '#0ea5e9' },
+        { id: 'eye', d: P.circle(410, 190, 18), ex: '#ffffff' },
+        { id: 'pupil', d: P.circle(415, 190, 8), ex: '#1e293b' },
+        { id: 'bubble1', d: P.circle(515, 150, 16), ex: '#bae6fd' },
+        { id: 'bubble2', d: P.circle(545, 110, 10), ex: '#bae6fd' }
+      ],
+      decor: [
+        { d: 'M 240 180 Q 255 195 240 210', w: 3 },
+        { d: 'M 275 165 Q 290 180 275 195', w: 3 },
+        { d: 'M 448 225 Q 462 240 475 225', w: 3.5 }
+      ]
+    },
+    {
+      id: 'balloon', name: '热气球', category: 'space',
+      areas: [
+        { id: 'basket', d: P.poly([[265, 320], [335, 320], [325, 375], [275, 375]]), ex: '#b45309' },
+        { id: 'balloon', d: 'M 300 50 Q 430 50 430 185 Q 430 265 345 310 L 255 310 Q 170 265 170 185 Q 170 50 300 50 Z', ex: '#f97316' },
+        { id: 'stripeL', d: 'M 300 50 Q 230 60 225 185 Q 225 260 270 310 L 255 310 Q 170 265 170 185 Q 170 50 300 50 Z', ex: '#fde047' },
+        { id: 'stripeR', d: 'M 300 50 Q 370 60 375 185 Q 375 260 330 310 L 345 310 Q 430 265 430 185 Q 430 50 300 50 Z', ex: '#fde047' },
+        { id: 'stripeCenter', d: 'M 300 50 Q 265 90 265 185 Q 265 265 285 310 L 315 310 Q 335 265 335 185 Q 335 90 300 50 Z', ex: '#ef4444' },
+        { id: 'band', d: P.rect(255, 292, 90, 18, 4), ex: '#92400e' }
+      ],
+      decor: [
+        { d: 'M 275 310 L 280 320', w: 3.5 }, { d: 'M 325 310 L 320 320', w: 3.5 },
+        { d: 'M 75 120 Q 95 100 115 120 Q 135 120 135 138 Q 135 152 115 152 L 75 152 Q 55 152 55 138 Q 55 120 75 120 Z', w: 3.5 },
+        { d: 'M 480 220 Q 500 200 520 220 Q 540 220 540 238 Q 540 252 520 252 L 480 252 Q 460 252 460 238 Q 460 220 480 220 Z', w: 3.5 }
+      ]
+    },
+    {
+      id: 'bus', name: '公交车', category: 'vehicle',
+      areas: [
+        { id: 'roof', d: P.poly([[105, 150], [120, 130], [480, 130], [495, 150]]), ex: '#e2e8f0' },
+        { id: 'body', d: 'M 65 175 Q 65 150 95 150 L 505 150 Q 535 150 535 175 L 535 290 Q 535 305 515 305 L 85 305 Q 65 305 65 290 Z', ex: '#22c55e' },
+        { id: 'stripe', d: P.rect(65, 248, 470, 22), ex: '#fef08a' },
+        { id: 'window1', d: P.rect(90, 175, 80, 62, 6), ex: '#7dd3fc' },
+        { id: 'window2', d: P.rect(185, 175, 80, 62, 6), ex: '#7dd3fc' },
+        { id: 'window3', d: P.rect(280, 175, 80, 62, 6), ex: '#7dd3fc' },
+        { id: 'window4', d: P.rect(375, 175, 80, 62, 6), ex: '#7dd3fc' },
+        { id: 'door', d: P.rect(465, 175, 55, 118, 6), ex: '#bae6fd' },
+        { id: 'wheelL', d: P.circle(165, 305, 36), ex: '#334155' },
+        { id: 'wheelR', d: P.circle(435, 305, 36), ex: '#334155' },
+        { id: 'hubL', d: P.circle(165, 305, 15), ex: '#fde047' },
+        { id: 'hubR', d: P.circle(435, 305, 15), ex: '#fde047' },
+        { id: 'headlight', d: P.rect(515, 265, 18, 18, 5), ex: '#fde047' },
+        { id: 'taillight', d: P.rect(67, 265, 16, 18, 5), ex: '#ef4444' }
+      ],
+      decor: [
+        { d: 'M 462 175 L 462 293', w: 3.5 },
+        { d: 'M 250 150 H 350', w: 3 },
+        { d: 'M 65 362 Q 300 375 535 362', w: 4 }
+      ]
+    },
+    {
+      id: 'firetruck', name: '消防车', category: 'vehicle',
+      areas: [
+        { id: 'ladder', d: P.rect(95, 140, 225, 22, 4), ex: '#fbbf24' },
+        { id: 'body', d: 'M 75 280 L 75 185 Q 75 170 95 170 L 330 170 L 330 280 Z', ex: '#ef4444' },
+        { id: 'cab', d: 'M 330 280 L 330 170 L 430 170 L 470 130 Q 478 122 490 122 L 515 122 Q 530 122 530 140 L 530 265 Q 530 280 515 280 Z', ex: '#ef4444' },
+        { id: 'window', d: P.poly([[435, 170], [472, 138], [510, 138], [510, 170]]), ex: '#7dd3fc' },
+        { id: 'stripe', d: P.rect(75, 245, 455, 18), ex: '#fde047' },
+        { id: 'siren', d: P.rect(445, 102, 40, 18, 7), ex: '#3b82f6' },
+        { id: 'wheelL', d: P.circle(165, 285, 38), ex: '#334155' },
+        { id: 'wheelR', d: P.circle(455, 285, 38), ex: '#334155' },
+        { id: 'hubL', d: P.circle(165, 285, 16), ex: '#e2e8f0' },
+        { id: 'hubR', d: P.circle(455, 285, 16), ex: '#e2e8f0' },
+        { id: 'headlight', d: P.rect(512, 210, 16, 20, 5), ex: '#fde047' }
+      ],
+      decor: [
+        { d: 'M 135 140 V 162', w: 3 }, { d: 'M 185 140 V 162', w: 3 },
+        { d: 'M 235 140 V 162', w: 3 }, { d: 'M 285 140 V 162', w: 3 },
+        { d: P.circle(210, 215, 24), w: 3.5 },
+        { d: 'M 75 360 Q 300 375 530 360', w: 4 }
+      ]
+    },
+    {
+      id: 'police', name: '警车', category: 'vehicle',
+      areas: [
+        { id: 'body', d: 'M 90 265 L 90 215 Q 90 195 115 195 L 165 195 L 210 150 Q 222 138 240 138 L 365 138 Q 383 138 395 150 L 440 195 L 495 195 Q 520 195 520 215 L 520 265 Q 520 280 500 280 L 110 280 Q 90 280 90 265 Z', ex: '#2563eb' },
+        { id: 'windowL', d: P.poly([[218, 195], [245, 155], [295, 155], [295, 195]]), ex: '#7dd3fc' },
+        { id: 'windowR', d: P.poly([[307, 155], [362, 155], [405, 195], [307, 195]]), ex: '#7dd3fc' },
+        { id: 'stripe', d: P.rect(90, 238, 430, 20), ex: '#ffffff' },
+        { id: 'door', d: P.rect(275, 195, 55, 85, 4), ex: '#ffffff' },
+        { id: 'sirenL', d: P.poly([[275, 138], [295, 118], [315, 138]]), ex: '#ef4444' },
+        { id: 'sirenR', d: P.poly([[315, 138], [335, 118], [355, 138]]), ex: '#06b6d4' },
+        { id: 'wheelL', d: P.circle(170, 280, 38), ex: '#1e293b' },
+        { id: 'wheelR', d: P.circle(445, 280, 38), ex: '#1e293b' },
+        { id: 'hubL', d: P.circle(170, 280, 16), ex: '#e2e8f0' },
+        { id: 'hubR', d: P.circle(445, 280, 16), ex: '#e2e8f0' },
+        { id: 'headlight', d: P.rect(500, 215, 18, 20, 5), ex: '#fde047' }
+      ],
+      decor: [
+        { d: P.circle(302, 228, 13), w: 3 },
+        { d: 'M 90 358 Q 300 372 520 358', w: 4 }
+      ]
+    },
+    {
+      id: 'sprinkler', name: '洒水车', category: 'vehicle',
+      areas: [
+        { id: 'tank', d: 'M 95 175 Q 95 155 120 155 L 330 155 Q 355 155 355 175 L 355 275 L 95 275 Z', ex: '#38bdf8' },
+        { id: 'cab', d: 'M 355 275 L 355 175 L 430 175 L 465 140 Q 472 132 485 132 L 510 132 Q 530 132 530 150 L 530 260 Q 530 275 515 275 Z', ex: '#22c55e' },
+        { id: 'window', d: P.poly([[435, 175], [470, 148], [510, 148], [510, 175]]), ex: '#bae6fd' },
+        { id: 'tankBand1', d: P.rect(145, 155, 22, 120), ex: '#0284c7' },
+        { id: 'tankBand2', d: P.rect(265, 155, 22, 120), ex: '#0284c7' },
+        { id: 'sprayBar', d: P.rect(65, 265, 55, 14, 5), ex: '#64748b' },
+        { id: 'drop1', d: P.circle(45, 292, 10), ex: '#7dd3fc' },
+        { id: 'drop2', d: P.circle(25, 318, 8), ex: '#7dd3fc' },
+        { id: 'drop3', d: P.circle(62, 325, 8), ex: '#7dd3fc' },
+        { id: 'wheelL', d: P.circle(165, 280, 38), ex: '#334155' },
+        { id: 'wheelR', d: P.circle(455, 280, 38), ex: '#334155' },
+        { id: 'hubL', d: P.circle(165, 280, 16), ex: '#fde047' },
+        { id: 'hubR', d: P.circle(455, 280, 16), ex: '#fde047' },
+        { id: 'headlight', d: P.rect(512, 215, 16, 20, 5), ex: '#fde047' }
+      ],
+      decor: [
+        { d: 'M 65 279 L 35 295', w: 3 }, { d: 'M 65 279 L 50 320', w: 3 },
+        { d: 'M 65 362 Q 300 376 530 362', w: 4 }
+      ]
+    },
+    {
+      id: 'train', name: '高铁', category: 'vehicle',
+      areas: [
+        { id: 'body', d: 'M 60 285 L 60 185 Q 60 165 85 165 L 400 165 Q 460 165 505 195 Q 545 220 545 255 L 545 285 Q 545 300 525 300 L 80 300 Q 60 300 60 285 Z', ex: '#f8fafc' },
+        { id: 'nose', d: 'M 400 165 Q 460 165 505 195 Q 545 220 545 255 L 415 255 Q 400 210 400 165 Z', ex: '#3b82f6' },
+        { id: 'windowStrip', d: P.rect(85, 195, 300, 48, 10), ex: '#0ea5e9' },
+        { id: 'door1', d: P.rect(150, 180, 36, 110, 6), ex: '#cbd5e1' },
+        { id: 'door2', d: P.rect(320, 180, 36, 110, 6), ex: '#cbd5e1' },
+        { id: 'stripe', d: P.rect(60, 265, 485, 16), ex: '#ef4444' },
+        { id: 'cockpit', d: 'M 425 185 Q 460 190 485 215 L 425 215 Z', ex: '#7dd3fc' },
+        { id: 'wheel1', d: P.circle(130, 305, 16), ex: '#334155' },
+        { id: 'wheel2', d: P.circle(220, 305, 16), ex: '#334155' },
+        { id: 'wheel3', d: P.circle(330, 305, 16), ex: '#334155' },
+        { id: 'wheel4', d: P.circle(440, 305, 16), ex: '#334155' }
+      ],
+      decor: [
+        { d: 'M 165 195 V 243', w: 3 }, { d: 'M 255 195 V 243', w: 3 },
+        { d: 'M 335 195 V 243', w: 3 },
+        { d: 'M 40 325 H 560', w: 4 }, { d: 'M 40 338 H 560', w: 3 }
+      ]
+    },
+    {
+      id: 'plane', name: '飞机', category: 'vehicle',
+      areas: [
+        { id: 'wingBack', d: P.poly([[270, 200], [150, 120], [190, 108], [320, 185]]), ex: '#e2e8f0' },
+        { id: 'tailFin', d: P.poly([[100, 190], [60, 105], [95, 100], [160, 185]]), ex: '#ef4444' },
+        { id: 'tailWing', d: P.poly([[110, 195], [55, 225], [75, 240], [150, 210]]), ex: '#f87171' },
+        { id: 'body', d: 'M 95 200 Q 95 175 135 172 L 470 172 Q 520 172 545 200 Q 520 228 470 228 L 135 228 Q 95 225 95 200 Z', ex: '#f8fafc' },
+        { id: 'stripe', d: P.rect(120, 212, 390, 10), ex: '#3b82f6' },
+        { id: 'cockpit', d: 'M 470 178 Q 505 180 525 198 L 470 198 Z', ex: '#7dd3fc' },
+        { id: 'win1', d: P.circle(180, 190, 8), ex: '#0284c7' },
+        { id: 'win2', d: P.circle(215, 190, 8), ex: '#0284c7' },
+        { id: 'win3', d: P.circle(250, 190, 8), ex: '#0284c7' },
+        { id: 'win4', d: P.circle(285, 190, 8), ex: '#0284c7' },
+        { id: 'win5', d: P.circle(320, 190, 8), ex: '#0284c7' },
+        { id: 'win6', d: P.circle(355, 190, 8), ex: '#0284c7' },
+        { id: 'win7', d: P.circle(390, 190, 8), ex: '#0284c7' },
+        { id: 'wingFront', d: P.poly([[300, 215], [210, 320], [260, 330], [390, 220]]), ex: '#cbd5e1' },
+        { id: 'engine', d: P.rotEllipse(275, 285, 18, 34, 25), ex: '#94a3b8' }
+      ],
+      decor: [
+        { d: 'M 90 360 Q 300 350 510 360', w: 3 }
+      ]
+    },
+    {
+      id: 'ambulance', name: '救护车', category: 'vehicle',
+      areas: [
+        { id: 'body', d: 'M 80 280 L 80 165 Q 80 150 100 150 L 340 150 L 340 280 Z', ex: '#ffffff' },
+        { id: 'cab', d: 'M 340 280 L 340 165 L 430 165 L 465 130 Q 472 122 485 122 L 510 122 Q 530 122 530 140 L 530 265 Q 530 280 515 280 Z', ex: '#ffffff' },
+        { id: 'window', d: P.poly([[435, 165], [470, 138], [510, 138], [510, 165]]), ex: '#7dd3fc' },
+        { id: 'stripe', d: P.rect(80, 230, 450, 16), ex: '#ef4444' },
+        { id: 'crossV', d: P.rect(190, 180, 26, 82, 4), ex: '#ef4444' },
+        { id: 'crossH', d: P.rect(162, 208, 82, 26, 4), ex: '#ef4444' },
+        { id: 'siren', d: P.rect(435, 100, 40, 20, 7), ex: '#3b82f6' },
+        { id: 'wheelL', d: P.circle(165, 285, 38), ex: '#334155' },
+        { id: 'wheelR', d: P.circle(455, 285, 38), ex: '#334155' },
+        { id: 'hubL', d: P.circle(165, 285, 16), ex: '#e2e8f0' },
+        { id: 'hubR', d: P.circle(455, 285, 16), ex: '#e2e8f0' },
+        { id: 'headlight', d: P.rect(512, 210, 16, 20, 5), ex: '#fde047' }
+      ],
+      decor: [
+        { d: 'M 80 360 Q 300 375 530 360', w: 4 }
+      ]
+    },
+    {
+      id: 'ship', name: '大轮船', category: 'vehicle',
+      areas: [
+        { id: 'hull', d: 'M 90 245 L 510 245 L 470 325 Q 465 335 450 335 L 150 335 Q 135 335 130 325 Z', ex: '#ef4444' },
+        { id: 'deck', d: P.rect(90, 225, 420, 22, 5), ex: '#fbbf24' },
+        { id: 'cabin1', d: P.rect(180, 165, 240, 60, 8), ex: '#ffffff' },
+        { id: 'cabin2', d: P.rect(230, 125, 140, 40, 8), ex: '#fef3c7' },
+        { id: 'chimney', d: P.rect(350, 82, 42, 44, 4), ex: '#1e3a8a' },
+        { id: 'flag', d: P.poly([[392, 82], [392, 52], [435, 65], [392, 78]]), ex: '#22c55e' },
+        { id: 'porthole1', d: P.circle(220, 195, 12), ex: '#7dd3fc' },
+        { id: 'porthole2', d: P.circle(280, 195, 12), ex: '#7dd3fc' },
+        { id: 'porthole3', d: P.circle(340, 195, 12), ex: '#7dd3fc' },
+        { id: 'porthole4', d: P.circle(400, 195, 12), ex: '#7dd3fc' },
+        { id: 'window1', d: P.rect(255, 138, 38, 20, 4), ex: '#7dd3fc' },
+        { id: 'window2', d: P.rect(310, 138, 38, 20, 4), ex: '#7dd3fc' }
+      ],
+      decor: [
+        { d: 'M 60 355 Q 110 340 160 355 Q 210 370 260 355 Q 310 340 360 355 Q 410 370 460 355 Q 510 340 550 355', w: 4 },
+        { d: 'M 90 380 Q 140 365 190 380 Q 240 395 290 380 Q 340 365 390 380 Q 440 395 490 380', w: 4 }
+      ]
+    },
+    {
+      id: 'helicopter', name: '直升机', category: 'vehicle',
+      areas: [
+        { id: 'tailBoom', d: P.poly([[140, 190], [320, 185], [320, 215], [140, 215]]), ex: '#f87171' },
+        { id: 'tailFin', d: P.poly([[140, 190], [105, 125], [130, 125], [165, 190]]), ex: '#ef4444' },
+        { id: 'tailRotor', d: P.poly([[105, 125], [75, 108], [105, 142]]), ex: '#fbbf24' },
+        { id: 'body', d: 'M 230 220 Q 230 165 300 165 L 410 165 Q 475 165 490 225 Q 490 280 420 285 L 285 285 Q 230 285 230 220 Z', ex: '#ef4444' },
+        { id: 'window', d: 'M 375 180 L 435 180 Q 465 185 475 225 L 375 225 Z', ex: '#7dd3fc' },
+        { id: 'stripe', d: P.rect(230, 250, 255, 16), ex: '#fde047' }
+      ],
+      decor: [
+        { d: 'M 130 145 H 470', w: 7 },
+        { d: 'M 300 145 V 165', w: 5 },
+        { d: 'M 260 285 L 260 325 H 450 V 285', w: 6 },
+        { d: 'M 280 325 V 310', w: 4 }, { d: 'M 430 325 V 310', w: 4 }
+      ]
+    },
+    {
+      id: 'excavator', name: '挖掘机', category: 'vehicle',
+      areas: [
+        { id: 'arm2', d: P.poly([[95, 150], [65, 235], [88, 242], [118, 158]]), ex: '#fbbf24' },
+        { id: 'bucket', d: 'M 65 235 Q 35 260 45 295 L 95 285 Q 105 265 88 242 Z', ex: '#94a3b8' },
+        { id: 'track', d: 'M 135 310 Q 135 285 165 285 L 345 285 Q 375 285 375 310 L 375 335 Q 375 345 345 345 L 165 345 Q 135 345 135 335 Z', ex: '#334155' },
+        { id: 'body', d: 'M 160 285 L 160 225 Q 160 205 185 205 L 335 205 Q 355 205 355 225 L 355 285 Z', ex: '#f97316' },
+        { id: 'cab', d: 'M 280 205 L 280 155 Q 280 140 300 140 L 340 140 Q 355 140 355 155 L 355 205 Z', ex: '#fb923c' },
+        { id: 'cabWindow', d: P.rect(292, 155, 48, 40, 4), ex: '#7dd3fc' },
+        { id: 'arm1', d: P.poly([[160, 215], [95, 150], [115, 135], [185, 195]]), ex: '#fbbf24' },
+        { id: 'wheel1', d: P.circle(180, 315, 13), ex: '#e2e8f0' },
+        { id: 'wheel2', d: P.circle(255, 315, 13), ex: '#e2e8f0' },
+        { id: 'wheel3', d: P.circle(330, 315, 13), ex: '#e2e8f0' }
+      ],
+      decor: [
+        { d: 'M 160 305 H 350', w: 3 },
+        { d: 'M 205 205 V 285', w: 3 },
+        { d: 'M 90 358 Q 300 372 510 358', w: 4 }
+      ]
+    },
+    {
+      id: 'bicycle', name: '自行车', category: 'vehicle',
+      areas: [
+        { id: 'wheelL', d: P.circle(165, 295, 68), ex: '#334155' },
+        { id: 'wheelR', d: P.circle(435, 295, 68), ex: '#334155' },
+        { id: 'rimL', d: P.circle(165, 295, 52), ex: '#e2e8f0' },
+        { id: 'rimR', d: P.circle(435, 295, 52), ex: '#e2e8f0' },
+        { id: 'seat', d: P.rect(200, 190, 46, 16, 6), ex: '#92400e' },
+        { id: 'basket', d: P.poly([[375, 175], [430, 175], [422, 215], [380, 215]]), ex: '#fbbf24' },
+        { id: 'pedal', d: P.circle(255, 295, 12), ex: '#f97316' }
+      ],
+      decor: [
+        { d: 'M 165 295 L 255 295 L 320 205 L 225 205 Z', w: 7 },
+        { d: 'M 320 205 L 435 295', w: 7 },
+        { d: 'M 225 205 L 222 196', w: 6 },
+        { d: 'M 320 205 L 335 175 L 375 175', w: 7 },
+        { d: 'M 165 295 L 165 295', w: 3 }
+      ]
+    },
+    {
+      id: 'sailboat', name: '帆船', category: 'vehicle',
+      areas: [
+        { id: 'sailL', d: 'M 290 90 L 290 270 L 175 270 Q 220 170 290 90 Z', ex: '#ffffff' },
+        { id: 'sailR', d: 'M 310 110 L 310 270 L 415 270 Q 370 170 310 110 Z', ex: '#fde047' },
+        { id: 'flag', d: P.poly([[300, 70], [300, 48], [340, 60], [300, 72]]), ex: '#ef4444' },
+        { id: 'hull', d: P.poly([[120, 285], [480, 285], [440, 335], [160, 335]]), ex: '#b45309' },
+        { id: 'stripe', d: P.poly([[125, 305], [475, 305], [465, 322], [135, 322]]), ex: '#ef4444' }
+      ],
+      decor: [
+        { d: 'M 300 285 V 65', w: 6 },
+        { d: 'M 60 355 Q 110 340 160 355 Q 210 370 260 355 Q 310 340 360 355 Q 410 370 460 355 Q 510 340 550 355', w: 4 },
+        { d: 'M 90 380 Q 140 365 190 380 Q 240 395 290 380 Q 340 365 390 380 Q 440 395 490 380', w: 4 }
+      ]
+    },
+    {
+      id: 'dog', name: '小狗', category: 'animal',
+      areas: [
+        { id: 'tail', d: 'M 395 305 Q 460 290 455 235 L 435 240 Q 435 270 390 280 Z', ex: '#d97706' },
+        { id: 'body', d: P.ellipse(300, 320, 100, 75), ex: '#d97706' },
+        { id: 'earL', d: 'M 185 175 Q 155 95 215 110 L 245 150 Z', ex: '#b45309' },
+        { id: 'earR', d: 'M 415 175 Q 445 95 385 110 L 355 150 Z', ex: '#b45309' },
+        { id: 'head', d: P.ellipse(300, 190, 125, 105), ex: '#d97706' },
+        { id: 'muzzle', d: P.ellipse(300, 230, 55, 40), ex: '#fef3c7' },
+        { id: 'nose', d: P.circle(300, 218, 14), ex: '#1e293b' },
+        { id: 'cheekL', d: P.ellipse(230, 228, 25, 16), ex: '#fda4af' },
+        { id: 'cheekR', d: P.ellipse(370, 228, 25, 16), ex: '#fda4af' },
+        { id: 'collar', d: P.rect(230, 270, 140, 20, 8), ex: '#ef4444' },
+        { id: 'tag', d: P.circle(300, 298, 14), ex: '#fde047' }
+      ],
+      decor: [
+        { d: P.circle(255, 178, 7), w: 2, fill: true },
+        { d: P.circle(345, 178, 7), w: 2, fill: true },
+        { d: 'M 300 232 V 245', w: 3 },
+        { d: 'M 300 245 Q 285 258 274 248', w: 3 },
+        { d: 'M 300 245 Q 315 258 326 248', w: 3 }
+      ]
+    },
+    {
+      id: 'butterfly', name: '蝴蝶', category: 'animal',
+      areas: [
+        { id: 'wingTL', d: 'M 290 195 Q 200 70 105 110 Q 75 160 155 205 Q 220 225 290 210 Z', ex: '#f9a8d4' },
+        { id: 'wingTR', d: 'M 310 195 Q 400 70 495 110 Q 525 160 445 205 Q 380 225 310 210 Z', ex: '#f9a8d4' },
+        { id: 'wingBL', d: 'M 290 215 Q 190 225 145 290 Q 145 350 225 335 Q 275 310 290 230 Z', ex: '#c4b5fd' },
+        { id: 'wingBR', d: 'M 310 215 Q 410 225 455 290 Q 455 350 375 335 Q 325 310 310 230 Z', ex: '#c4b5fd' },
+        { id: 'spotTL', d: P.circle(180, 145, 20), ex: '#fde047' },
+        { id: 'spotTR', d: P.circle(420, 145, 20), ex: '#fde047' },
+        { id: 'spotBL', d: P.circle(210, 290, 16), ex: '#fde047' },
+        { id: 'spotBR', d: P.circle(390, 290, 16), ex: '#fde047' },
+        { id: 'body', d: 'M 292 175 Q 300 165 308 175 L 308 310 Q 300 325 292 310 Z', ex: '#334155' },
+        { id: 'head', d: P.circle(300, 165, 18), ex: '#334155' }
+      ],
+      decor: [
+        { d: 'M 292 155 Q 270 120 250 118', w: 3 },
+        { d: 'M 308 155 Q 330 120 350 118', w: 3 }
+      ]
+    },
+    {
+      id: 'bear', name: '小熊', category: 'animal',
+      areas: [
+        { id: 'earL', d: P.circle(205, 115, 35), ex: '#b45309' },
+        { id: 'earR', d: P.circle(395, 115, 35), ex: '#b45309' },
+        { id: 'innerEarL', d: P.circle(205, 115, 20), ex: '#fda4af' },
+        { id: 'innerEarR', d: P.circle(395, 115, 20), ex: '#fda4af' },
+        { id: 'body', d: P.ellipse(300, 325, 110, 85), ex: '#b45309' },
+        { id: 'belly', d: P.ellipse(300, 335, 62, 55), ex: '#fde68a' },
+        { id: 'head', d: P.ellipse(300, 195, 125, 108), ex: '#b45309' },
+        { id: 'muzzle', d: P.ellipse(300, 235, 55, 40), ex: '#fef3c7' },
+        { id: 'nose', d: P.poly([[288, 220], [312, 220], [300, 236]]), ex: '#451a03' },
+        { id: 'cheekL', d: P.ellipse(230, 228, 24, 16), ex: '#fca5a5' },
+        { id: 'cheekR', d: P.ellipse(370, 228, 24, 16), ex: '#fca5a5' }
+      ],
+      decor: [
+        { d: P.circle(255, 178, 7), w: 2, fill: true },
+        { d: P.circle(345, 178, 7), w: 2, fill: true },
+        { d: 'M 300 236 V 248', w: 3 },
+        { d: 'M 300 248 Q 286 260 274 250', w: 3 },
+        { d: 'M 300 248 Q 314 260 326 250', w: 3 }
+      ]
+    },
+    {
+      id: 'cake', name: '生日蛋糕', category: 'food',
+      areas: [
+        { id: 'plate', d: P.rect(100, 345, 400, 30, 14), ex: '#e2e8f0' },
+        { id: 'layerBottom', d: P.rect(150, 250, 300, 95, 10), ex: '#fde68a' },
+        { id: 'cream', d: 'M 150 250 Q 175 275 200 250 Q 225 275 250 250 Q 275 275 300 250 Q 325 275 350 250 Q 375 275 400 250 Q 425 275 450 250 L 450 235 L 150 235 Z', ex: '#ffffff' },
+        { id: 'layerTop', d: P.rect(195, 175, 210, 65, 10), ex: '#f9a8d4' },
+        { id: 'frosting', d: 'M 195 175 Q 220 195 245 175 Q 270 195 295 175 Q 320 195 345 175 Q 370 195 395 175 L 395 160 L 195 160 Z', ex: '#ffffff' },
+        { id: 'candleL', d: P.rect(250, 112, 18, 50, 3), ex: '#38bdf8' },
+        { id: 'candleR', d: P.rect(332, 112, 18, 50, 3), ex: '#f97316' },
+        { id: 'flameL', d: 'M 259 78 Q 275 98 259 110 Q 243 98 259 78 Z', ex: '#fbbf24' },
+        { id: 'flameR', d: 'M 341 78 Q 357 98 341 110 Q 325 98 341 78 Z', ex: '#fbbf24' },
+        { id: 'cherry1', d: P.circle(220, 152, 10), ex: '#ef4444' },
+        { id: 'cherry2', d: P.circle(300, 142, 10), ex: '#ef4444' },
+        { id: 'cherry3', d: P.circle(380, 152, 10), ex: '#ef4444' }
+      ],
+      decor: [
+        { d: 'M 259 112 V 120', w: 3 }, { d: 'M 341 112 V 120', w: 3 }
+      ]
+    },
+    {
+      id: 'burger', name: '汉堡', category: 'food',
+      areas: [
+        { id: 'bunTop', d: 'M 140 235 Q 140 135 300 135 Q 460 135 460 235 Z', ex: '#fbbf24' },
+        { id: 'lettuce', d: 'M 135 235 Q 165 215 195 235 Q 225 255 255 235 Q 285 215 315 235 Q 345 255 375 235 Q 405 215 435 235 Q 460 250 465 235 L 465 252 L 135 252 Z', ex: '#4ade80' },
+        { id: 'cheese', d: 'M 140 250 L 460 250 L 445 275 L 395 258 L 350 278 L 300 258 L 250 278 L 200 258 L 155 275 Z', ex: '#fde047' },
+        { id: 'patty', d: P.rect(135, 265, 330, 32, 12), ex: '#92400e' },
+        { id: 'bunBottom', d: 'M 145 295 Q 145 320 180 325 L 420 325 Q 455 320 455 295 Z', ex: '#fbbf24' }
+      ],
+      decor: [
+        { d: P.rotEllipse(230, 185, 10, 4, -20), w: 2, fill: true },
+        { d: P.rotEllipse(300, 170, 10, 4, 15), w: 2, fill: true },
+        { d: P.rotEllipse(370, 190, 10, 4, -15), w: 2, fill: true },
+        { d: P.rotEllipse(265, 210, 10, 4, 20), w: 2, fill: true },
+        { d: P.rotEllipse(340, 205, 10, 4, -25), w: 2, fill: true }
+      ]
+    },
+    {
+      id: 'strawberry', name: '草莓', category: 'food',
+      areas: [
+        { id: 'berry', d: 'M 300 130 Q 420 130 420 235 Q 420 310 300 375 Q 180 310 180 235 Q 180 130 300 130 Z', ex: '#ef4444' },
+        { id: 'leaf', d: 'M 300 130 L 245 105 L 275 145 L 225 150 L 285 165 L 300 195 L 315 165 L 375 150 L 325 145 L 355 105 Z', ex: '#22c55e' },
+        { id: 'seed1', d: P.circle(250, 205, 7), ex: '#fde047' },
+        { id: 'seed2', d: P.circle(350, 205, 7), ex: '#fde047' },
+        { id: 'seed3', d: P.circle(230, 255, 7), ex: '#fde047' },
+        { id: 'seed4', d: P.circle(370, 255, 7), ex: '#fde047' },
+        { id: 'seed5', d: P.circle(265, 300, 7), ex: '#fde047' },
+        { id: 'seed6', d: P.circle(335, 300, 7), ex: '#fde047' },
+        { id: 'seed7', d: P.circle(300, 245, 7), ex: '#fde047' }
+      ],
+      decor: [
+        { d: 'M 300 130 Q 305 105 320 92', w: 4 }
+      ]
+    },
+    {
+      id: 'tree', name: '大树', category: 'scene',
+      areas: [
+        { id: 'crownL', d: P.circle(220, 200, 75), ex: '#4ade80' },
+        { id: 'crownR', d: P.circle(380, 200, 75), ex: '#4ade80' },
+        { id: 'crownTop', d: P.circle(300, 140, 90), ex: '#22c55e' },
+        { id: 'crownMid', d: P.circle(300, 220, 85), ex: '#22c55e' },
+        { id: 'trunk', d: P.poly([[270, 250], [330, 250], [340, 380], [260, 380]]), ex: '#b45309' },
+        { id: 'ground', d: 'M 60 380 Q 300 360 540 380 L 540 405 L 60 405 Z', ex: '#86efac' },
+        { id: 'apple1', d: P.circle(240, 175, 14), ex: '#ef4444' },
+        { id: 'apple2', d: P.circle(355, 165, 14), ex: '#ef4444' },
+        { id: 'apple3', d: P.circle(300, 240, 14), ex: '#ef4444' }
+      ],
+      decor: []
+    },
+    {
+      id: 'lighthouse', name: '灯塔', category: 'scene',
+      areas: [
+        { id: 'beamL', d: P.poly([[255, 120], [100, 95], [100, 145]]), ex: '#fef08a' },
+        { id: 'beamR', d: P.poly([[345, 120], [500, 95], [500, 145]]), ex: '#fef08a' },
+        { id: 'base', d: P.poly([[200, 345], [400, 345], [380, 375], [220, 375]]), ex: '#94a3b8' },
+        { id: 'tower', d: P.poly([[245, 345], [265, 145], [335, 145], [355, 345]]), ex: '#ffffff' },
+        { id: 'stripe1', d: P.poly([[252, 285], [348, 285], [351, 320], [249, 320]]), ex: '#ef4444' },
+        { id: 'stripe2', d: P.poly([[260, 195], [340, 195], [344, 230], [256, 230]]), ex: '#ef4444' },
+        { id: 'lantern', d: P.rect(255, 105, 90, 42, 6), ex: '#fde047' },
+        { id: 'roof', d: P.poly([[245, 105], [300, 65], [355, 105]]), ex: '#ef4444' },
+        { id: 'window1', d: P.rect(288, 240, 24, 30, 4), ex: '#7dd3fc' },
+        { id: 'window2', d: P.rect(288, 155, 24, 30, 4), ex: '#7dd3fc' }
+      ],
+      decor: [
+        { d: 'M 60 388 Q 110 373 160 388 Q 210 403 260 388 Q 310 373 360 388 Q 410 403 460 388 Q 510 373 550 388', w: 4 }
+      ]
+    },
+    {
+      id: 'windmill', name: '风车', category: 'scene',
+      areas: [
+        { id: 'ground', d: 'M 60 380 Q 300 360 540 380 L 540 405 L 60 405 Z', ex: '#86efac' },
+        { id: 'tower', d: P.poly([[265, 380], [280, 180], [320, 180], [335, 380]]), ex: '#fef3c7' },
+        { id: 'door', d: 'M 285 380 L 285 330 Q 300 315 315 330 L 315 380 Z', ex: '#92400e' },
+        { id: 'window', d: P.circle(300, 240, 16), ex: '#7dd3fc' },
+        { id: 'blade1', d: P.poly([[292, 175], [285, 65], [315, 65], [308, 175]]), ex: '#ffffff' },
+        { id: 'blade2', d: P.poly([[305, 172], [415, 165], [415, 195], [305, 188]]), ex: '#fde68a' },
+        { id: 'blade3', d: P.poly([[308, 185], [315, 295], [285, 295], [292, 185]]), ex: '#ffffff' },
+        { id: 'blade4', d: P.poly([[295, 188], [185, 195], [185, 165], [295, 172]]), ex: '#fde68a' },
+        { id: 'hub', d: P.circle(300, 180, 16), ex: '#ef4444' }
+      ],
+      decor: []
+    },
+    {
+      id: 'ufo', name: '飞碟', category: 'space',
+      areas: [
+        { id: 'beam', d: P.poly([[225, 245], [165, 370], [435, 370], [375, 245]]), ex: '#fef08a' },
+        { id: 'dome', d: 'M 215 195 Q 215 115 300 115 Q 385 115 385 195 Z', ex: '#7dd3fc' },
+        { id: 'saucer', d: 'M 120 205 Q 150 170 300 170 Q 450 170 480 205 Q 450 255 300 255 Q 150 255 120 205 Z', ex: '#94a3b8' },
+        { id: 'light1', d: P.circle(185, 215, 14), ex: '#fde047' },
+        { id: 'light2', d: P.circle(240, 230, 14), ex: '#fde047' },
+        { id: 'light3', d: P.circle(300, 235, 14), ex: '#fde047' },
+        { id: 'light4', d: P.circle(360, 230, 14), ex: '#fde047' },
+        { id: 'light5', d: P.circle(415, 215, 14), ex: '#fde047' }
+      ],
+      decor: [
+        { d: 'M 85 85 V 105', w: 3 }, { d: 'M 75 95 H 95', w: 3 },
+        { d: 'M 515 100 V 120', w: 3 }, { d: 'M 505 110 H 525', w: 3 }
+      ]
+    },
+    {
+      id: 'gift', name: '礼物盒', category: 'life',
+      areas: [
+        { id: 'box', d: P.rect(160, 210, 280, 165, 8), ex: '#f9a8d4' },
+        { id: 'lid', d: P.rect(145, 175, 310, 40, 8), ex: '#f472b6' },
+        { id: 'ribbonV', d: P.rect(280, 175, 40, 200), ex: '#fde047' },
+        { id: 'bowL', d: 'M 300 175 Q 230 120 220 155 Q 215 185 300 175 Z', ex: '#fde047' },
+        { id: 'bowR', d: 'M 300 175 Q 370 120 380 155 Q 385 185 300 175 Z', ex: '#fde047' },
+        { id: 'bowCenter', d: P.circle(300, 172, 16), ex: '#fbbf24' },
+        { id: 'tag', d: P.poly([[340, 175], [395, 195], [385, 225], [330, 205]]), ex: '#ffffff' }
+      ],
+      decor: []
+    },
+    {
+      id: 'backpack', name: '小书包', category: 'life',
+      areas: [
+        { id: 'body', d: 'M 190 180 Q 190 145 225 145 L 375 145 Q 410 145 410 180 L 410 345 Q 410 370 385 370 L 215 370 Q 190 370 190 345 Z', ex: '#3b82f6' },
+        { id: 'pocket', d: 'M 220 265 L 380 265 L 380 345 Q 380 360 365 360 L 235 360 Q 220 360 220 345 Z', ex: '#60a5fa' },
+        { id: 'flap', d: 'M 190 180 Q 190 145 225 145 L 375 145 Q 410 145 410 180 L 410 210 L 190 210 Z', ex: '#2563eb' },
+        { id: 'buckle', d: P.rect(285, 198, 30, 22, 4), ex: '#fbbf24' }
+      ],
+      decor: [
+        { d: 'M 250 145 Q 300 100 350 145', w: 5 },
+        { d: 'M 235 285 H 365', w: 3 }
+      ]
+    }
+  ];
+  for (const tpl of TEMPLATES) {
+    for (const a of tpl.areas) a.path = new Path2D(a.d);
+    for (const d of tpl.decor) d.path = new Path2D(d.d);
+  }
+  const TPL_W = 600, TPL_H = 420;
+  const TPL_SCALE = Math.min(LOGICAL_W * 0.92 / TPL_W, LOGICAL_H * 0.9 / TPL_H);
+  const TPL_OX = (LOGICAL_W - TPL_W * TPL_SCALE) / 2;
+  const TPL_OY = (LOGICAL_H - TPL_H * TPL_SCALE) / 2;
+
+  const $ = (id) => document.getElementById(id);
+  const app = $('app');
+  const stage = $('stage');
+  const canvas = $('board');
+  const ctx = canvas.getContext('2d');
+  const inkCanvas = document.createElement('canvas');
+  inkCanvas.width = LOGICAL_W;
+  inkCanvas.height = LOGICAL_H;
+  const inkCtx = inkCanvas.getContext('2d');
+  const hitCtx = document.createElement('canvas').getContext('2d');
+  const bgm = $('bgm');
+  const overlay = $('overlay');
+  const dialog = $('dialog');
+
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  let theme = darkQuery.matches ? 'dark' : 'light';
+  let paperColor = '#fffdf8';
+  let gridColor = 'rgba(62, 88, 126, .12)';
+  let frameColor = 'rgba(62, 88, 126, .22)';
+  let inkColor = '#172033';
+
+  const state = {
+    mode: 'coloring', // coloring | free
+    phase: 'ready', // ready | playing | paused
+    prompt: '',
+    templateId: TEMPLATES.find(t => t.category === 'vehicle').id,
+    category: 'vehicle',
+    colorFills: {},
+    colorHistory: [],
+    soundOn: true,
+    strokes: [],
+    tool: 'brush',
+    size: 20,
+    color: 'ink',
+    gallery: [],
+    activeStroke: null,
+    activePointerId: null,
+    pausedBySystem: false,
+    dialogType: null,
+    gamepadSeen: false,
+    gamepadWarned: false,
+    gpFocusIndex: 0
+  };
+
+  const view = { scale: 1, ox: 0, oy: 0, dpr: 1, w: 0, h: 0 };
+  let toastTimer = null;
+  let rafId = null;
+  let lastFrameTs = 0;
+  let audioCtx = null;
+
+  // ---------- 主题与画布 ----------
+  function syncThemeColors() {
+    const cs = getComputedStyle(document.documentElement);
+    theme = darkQuery.matches ? 'dark' : 'light';
+    paperColor = cs.getPropertyValue('--paper').trim() || '#fffdf8';
+    gridColor = cs.getPropertyValue('--grid').trim() || 'rgba(62,88,126,.12)';
+    frameColor = cs.getPropertyValue('--frame').trim() || 'rgba(62,88,126,.22)';
+    inkColor = cs.getPropertyValue('--ink').trim() || '#172033';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', cs.getPropertyValue('--bg').trim() || '#eef2f7');
+  }
+
+  function resizeCanvas() {
+    const rect = stage.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width));
+    const h = Math.max(1, Math.round(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    view.w = w;
+    view.h = h;
+    view.dpr = dpr;
+    view.scale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+    view.ox = (w - LOGICAL_W * view.scale) / 2;
+    view.oy = (h - LOGICAL_H * view.scale) / 2;
+    const appRect = app.getBoundingClientRect();
+    app.classList.toggle('portrait', appRect.width <= appRect.height);
+    renderAll();
+  }
+
+  function toLogical(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - view.ox) / view.scale,
+      y: (clientY - rect.top - view.oy) / view.scale
+    };
+  }
+
+  function resolveColor(color, step) {
+    if (color === 'ink') return inkColor;
+    if (color !== 'rainbow') return color;
+    return 'hsl(' + ((step * 7 + 10) % 360) + ', 88%, 56%)';
+  }
+
+  function applyStroke(targetCtx, stroke) {
+    targetCtx.save();
+    targetCtx.lineCap = 'round';
+    targetCtx.lineJoin = 'round';
+    targetCtx.lineWidth = stroke.size;
+    targetCtx.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over';
+    const pts = stroke.points;
+    if (pts.length === 1) {
+      targetCtx.fillStyle = resolveColor(stroke.color, 0);
+      targetCtx.beginPath();
+      targetCtx.arc(pts[0].x, pts[0].y, stroke.size / 2, 0, Math.PI * 2);
+      targetCtx.fill();
+    } else if (stroke.color === 'rainbow' && stroke.tool === 'brush') {
+      for (let i = 1; i < pts.length; i++) {
+        targetCtx.strokeStyle = resolveColor(stroke.color, i);
+        targetCtx.beginPath();
+        targetCtx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        targetCtx.lineTo(pts[i].x, pts[i].y);
+        targetCtx.stroke();
+      }
+    } else {
+      targetCtx.strokeStyle = resolveColor(stroke.color, 0);
+      targetCtx.beginPath();
+      targetCtx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) targetCtx.lineTo(pts[i].x, pts[i].y);
+      targetCtx.stroke();
+    }
+    targetCtx.restore();
+  }
+
+  function renderInk() {
+    inkCtx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+    for (const s of state.strokes) applyStroke(inkCtx, s);
+    if (state.activeStroke) applyStroke(inkCtx, state.activeStroke);
+  }
+
+  function drawTemplate(targetCtx, tpl, fills, scale, ox, oy, paper, ink) {
+    targetCtx.save();
+    targetCtx.translate(ox, oy);
+    targetCtx.scale(scale, scale);
+    targetCtx.lineJoin = 'round';
+    targetCtx.lineCap = 'round';
+    for (const a of tpl.areas) {
+      targetCtx.fillStyle = fills[a.id] || paper;
+      targetCtx.fill(a.path);
+      targetCtx.strokeStyle = ink;
+      targetCtx.lineWidth = 4.2;
+      targetCtx.stroke(a.path);
+    }
+    for (const d of tpl.decor) {
+      if (d.fill) {
+        targetCtx.fillStyle = ink;
+        targetCtx.fill(d.path);
+      } else {
+        targetCtx.strokeStyle = ink;
+        targetCtx.lineWidth = d.w || 3.5;
+        targetCtx.stroke(d.path);
+      }
+    }
+    targetCtx.restore();
+  }
+
+  function currentTemplate() {
+    return TEMPLATES.find(t => t.id === state.templateId) || TEMPLATES[0];
+  }
+
+  function visibleTemplates() {
+    return TEMPLATES.filter(t => t.category === state.category);
+  }
+
+  function renderColoring() {
+    drawTemplate(
+      ctx, currentTemplate(), state.colorFills,
+      view.dpr * view.scale * TPL_SCALE,
+      view.dpr * (view.ox + TPL_OX * view.scale),
+      view.dpr * (view.oy + TPL_OY * view.scale),
+      paperColor, inkColor
+    );
+  }
+
+  function renderAll() {
+    ctx.save();
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.fillStyle = paperColor;
+    ctx.fillRect(0, 0, view.w, view.h);
+
+    // 点阵纸纹，按统一比例铺满内容区，不随窗口拉伸变形
+    const step = 40 * view.scale;
+    if (step > 10) {
+      ctx.fillStyle = gridColor;
+      const startX = (view.ox % step + step) % step;
+      const startY = (view.oy % step + step) % step;
+      for (let x = startX; x < view.w; x += step) {
+        for (let y = startY; y < view.h; y += step) {
+          ctx.fillRect(x, y, Math.max(1, view.dpr * 0.9), Math.max(1, view.dpr * 0.9));
+        }
+      }
+    }
+
+    ctx.save();
+    ctx.translate(view.ox, view.oy);
+    ctx.scale(view.scale, view.scale);
+    ctx.strokeStyle = frameColor;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 10]);
+    ctx.strokeRect(1, 1, LOGICAL_W - 2, LOGICAL_H - 2);
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.restore();
+    if (state.mode === 'coloring') renderColoring();
+    else compositeInk();
+    drawGamepadCursor();
+  }
+
+  function compositeInk() {
+    ctx.save();
+    ctx.setTransform(
+      view.dpr * view.scale, 0, 0, view.dpr * view.scale,
+      view.dpr * view.ox, view.dpr * view.oy
+    );
+    ctx.drawImage(inkCanvas, 0, 0);
+    ctx.restore();
+  }
+
+  function drawGamepadCursor() {
+    if (!state.gamepadSeen || !state.gpCursor || state.phase !== 'playing') return;
+    ctx.save();
+    ctx.setTransform(
+      view.dpr * view.scale, 0, 0, view.dpr * view.scale,
+      view.dpr * view.ox, view.dpr * view.oy
+    );
+    const { x, y } = state.gpCursor;
+    const r = Math.max(12, state.size * 0.8);
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - r - 8, y); ctx.lineTo(x - r + 2, y);
+    ctx.moveTo(x + r - 2, y); ctx.lineTo(x + r + 8, y);
+    ctx.moveTo(x, y - r - 8); ctx.lineTo(x, y - r + 2);
+    ctx.moveTo(x, y + r - 2); ctx.lineTo(x, y + r + 8);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function appendSegmentToInk(stroke, from, to) {
+    inkCtx.save();
+    inkCtx.lineCap = 'round';
+    inkCtx.lineJoin = 'round';
+    inkCtx.lineWidth = stroke.size;
+    inkCtx.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over';
+    inkCtx.strokeStyle = resolveColor(stroke.color, stroke.points.length);
+    inkCtx.beginPath();
+    inkCtx.moveTo(from.x, from.y);
+    inkCtx.lineTo(to.x, to.y);
+    inkCtx.stroke();
+    inkCtx.restore();
+  }
+
+  // ---------- 音频：持续背景音乐由 <audio> 承载，短音效为一次性反馈 ----------
+  // 童谣风《快乐小画笔》：C 大调 8 小节，八音盒/木琴音色 + 柔和和声，16 秒无缝循环
+  function buildBgm() {
+    const sr = 22050;
+    const beat = 0.25; // 八分音符网格，120 BPM
+    const steps = 8 * 8;
+    const duration = steps * beat;
+    const n = Math.floor(sr * duration);
+    const pcm = new Float32Array(n);
+    const N = {
+      C3: 130.81, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+      C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, C6: 1046.50
+    };
+    const melody = [
+      'C5', null, 'E5', null, 'G5', null, 'E5', null,
+      'F5', null, 'E5', null, 'D5', null, 'C5', null,
+      'A4', null, 'C5', null, 'F5', null, 'E5', null,
+      'D5', null, 'G4', null, 'B4', null, 'D5', null,
+      'E5', null, 'G5', null, 'C6', null, 'G5', null,
+      'A4', null, 'C5', null, 'E5', null, 'D5', null,
+      'F5', null, 'E5', null, 'D5', 'C5', 'D5', null,
+      'C5', null, 'E5', null, 'C5', null, null, null
+    ];
+    const chords = [
+      ['C3', ['E4', 'G4']], ['C3', ['E4', 'G4']],
+      ['F3', ['A3', 'C4']], ['G3', ['B3', 'D4']],
+      ['C3', ['E4', 'G4']], ['A3', ['C4', 'E4']],
+      ['F3', ['A3', 'C4']], ['C3', ['E4', 'G4']]
+    ];
+    function addNote(at, dur, freq, amp, bell) {
+      const start = Math.floor(at * sr);
+      const len = Math.min(n - start, Math.floor(dur * sr));
+      if (len <= 0) return;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const attack = Math.min(1, t / 0.01);
+        const decay = Math.exp(-(bell ? 3.4 : 4.6) * t);
+        const tail = Math.min(1, (len - i) / (0.02 * sr));
+        const wave = bell
+          ? Math.sin(2 * Math.PI * freq * t) * 0.76 + Math.sin(2 * Math.PI * freq * 2 * t) * 0.18 + Math.sin(2 * Math.PI * freq * 3 * t) * 0.06
+          : Math.sin(2 * Math.PI * freq * t) * 0.9 + Math.sin(2 * Math.PI * freq * 2 * t) * 0.1;
+        pcm[start + i] += wave * amp * attack * decay * tail;
+      }
+    }
+    for (let s = 0; s < steps; s++) {
+      const at = s * beat;
+      const m = melody[s];
+      if (m) addNote(at, 0.48, N[m], 0.24, true);
+      const bar = Math.floor(s / 8);
+      const inBar = s % 8;
+      const [bass, triad] = chords[bar];
+      if (inBar === 0) addNote(at, 0.7, N[bass], 0.11, false);
+      if (inBar % 2 === 0) addNote(at, 0.36, N[triad[(inBar / 2) % 2]], 0.075, false);
+    }
+    const buf = new ArrayBuffer(44 + n * 2);
+    const dv = new DataView(buf);
+    const write = (off, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+    write(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); write(8, 'WAVE');
+    write(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+    dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    write(36, 'data'); dv.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(-1, Math.min(1, pcm[i]));
+      dv.setInt16(44 + i * 2, Math.round(v * 32767), true);
+    }
+    bgm.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    bgm.volume = 0.5;
+  }
+
+  function startBgm() {
+    if (!state.soundOn || document.hidden) return;
+    const p = bgm.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  }
+
+  function playSfx(kind) {
+    if (!state.soundOn) return;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      const now = audioCtx.currentTime;
+      const freq = kind === 'submit' ? 660 : kind === 'undo' ? 320 : 520;
+      o.frequency.setValueAtTime(freq, now);
+      o.frequency.exponentialRampToValueAtTime(kind === 'submit' ? 990 : freq * 1.25, now + 0.09);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + 0.12);
+    } catch (_) { /* 音效失败不影响游戏 */ }
+  }
+
+  // ---------- 游戏流程 ----------
+  function startFree() {
+    state.mode = 'free';
+    state.phase = 'playing';
+    state.prompt = '自由涂鸦';
+    state.pausedBySystem = false;
+    state.tool = 'brush';
+    state.strokes = [];
+    state.activeStroke = null;
+    renderInk();
+    closeDialog();
+    updateUI();
+    renderAll();
+    startBgm();
+    startLoop();
+    saveState();
+  }
+
+  function pauseGame(bySystem = false, message = '') {
+    if (state.phase !== 'playing') return;
+    state.phase = 'paused';
+    state.pausedBySystem = bySystem;
+    cancelLoop();
+    bgm.pause();
+    if (bySystem) saveState();
+    showPauseDialog(bySystem ? message : '游戏已暂停，当前画作和进度都为你保留着。');
+    updateUI();
+  }
+
+  function resumeGame() {
+    if (state.phase !== 'paused') return;
+    state.phase = 'playing';
+    state.pausedBySystem = false;
+    closeDialog();
+    updateUI();
+    renderAll();
+    startBgm();
+    startLoop();
+  }
+
+  function updateHud() {
+    const isColoring = state.mode === 'coloring';
+    $('hudPrompt').textContent = state.prompt || (isColoring ? currentTemplate().name : '自由涂鸦');
+    $('lblScore').textContent = isColoring ? '已涂' : '笔画';
+    $('lblBest').textContent = isColoring ? '完成度' : '用色';
+    const total = currentTemplate().areas.length;
+    $('hudScore').textContent = isColoring ? coloredCount() + '/' + total : state.strokes.length;
+    $('hudBest').textContent = isColoring
+      ? Math.round(coloredCount() / total * 100) + '%'
+      : new Set(state.strokes.map(s => s.color)).size + ' 种';
+    $('hudGallery').textContent = state.gallery.length + ' 幅';
+    $('btnSubmit').textContent = '保存画作';
+    $('btnSkip').textContent = isColoring ? '换一张' : '清空重画';
+    $('btnPause').textContent = state.phase === 'paused' ? '继续' : '暂停';
+    $('btnUndo').textContent = isColoring ? '撤销一步' : '撤销一笔';
+    $('btnClear').textContent = isColoring ? '清空颜色' : '清空画纸';
+    $('btnDemo').style.display = isColoring ? '' : 'none';
+    $('stageBadge').textContent = isColoring
+      ? '轻点图案区域即可涂色 · 选橡皮可擦除'
+      : '自由涂鸦 · 用手指直接画画，随心创作';
+    $('bottomTip').textContent = isColoring
+      ? '提示：先选颜色，再轻点卡通画的任意区域上色；点「示例配色」可一键套用。'
+      : '自由模式：无时间限制，随时撤销、清空或保存到画廊。';
+    $('btnSave').disabled = isColoring ? coloredCount() === 0 : state.strokes.length === 0;
+  }
+
+  function updateUI() {
+    for (const [id, m] of [['tabColoring', 'coloring'], ['tabFree', 'free']]) {
+      $(id).classList.toggle('active', state.mode === m);
+      $(id).setAttribute('aria-selected', String(state.mode === m));
+    }
+    $('templateGroup').style.display = state.mode === 'coloring' ? '' : 'none';
+    $('sizeGroup').style.display = state.mode === 'coloring' ? 'none' : '';
+    document.querySelectorAll('.category-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === state.category));
+    document.querySelectorAll('.template-btn').forEach(b => b.classList.toggle('active', b.dataset.tpl === state.templateId));
+    $('toolBrush').classList.toggle('active', state.tool === 'brush');
+    $('toolEraser').classList.toggle('active', state.tool === 'eraser');
+    document.querySelectorAll('.size-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.size) === state.size));
+    document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('active', b.dataset.color === state.color));
+    $('btnSound').textContent = '声音：' + (state.soundOn ? '开' : '关');
+    updateHud();
+  }
+
+  function startLoop() {
+    if (rafId !== null) return;
+    lastFrameTs = performance.now();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function cancelLoop() {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+
+  function tick(ts) {
+    rafId = null;
+    const dt = Math.min(100, Math.max(0, ts - lastFrameTs));
+    lastFrameTs = ts;
+    pollGamepad(dt);
+    if (state.phase === 'playing' || overlay.classList.contains('open')) rafId = requestAnimationFrame(tick);
+  }
+
+  // ---------- 绘画输入（触屏 / 指针，始终可用，不按 UA 分流） ----------
+  function startDrawing(point, pointerId = null) {
+    if (state.phase !== 'playing') return;
+    if (state.activePointerId !== null) return;
+    state.activePointerId = pointerId;
+    const stroke = {
+      tool: state.tool,
+      color: state.color,
+      size: state.size,
+      points: [{ x: point.x, y: point.y }]
+    };
+    state.activeStroke = stroke;
+    applyStroke(inkCtx, stroke);
+    compositeInk();
+    playSfx('draw');
+  }
+
+  function moveDrawing(point, pointerId = null) {
+    if (!state.activeStroke) return;
+    if (pointerId !== null && state.activePointerId !== pointerId) return;
+    const pts = state.activeStroke.points;
+    const last = pts[pts.length - 1];
+    if (Math.hypot(point.x - last.x, point.y - last.y) < 2.5) return;
+    appendSegmentToInk(state.activeStroke, last, point);
+    pts.push({ x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 });
+    compositeInk();
+  }
+
+  function endDrawing(pointerId = null) {
+    if (!state.activeStroke) return;
+    if (pointerId !== null && state.activePointerId !== pointerId) return;
+    state.strokes.push(state.activeStroke);
+    if (state.strokes.length > 220) state.strokes.shift();
+    state.activeStroke = null;
+    state.activePointerId = null;
+    renderInk();
+    compositeInk();
+    scheduleSave();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return; // 多指交给系统手势，不拦截
+    e.preventDefault();
+    if (state.mode === 'coloring') {
+      if (state.phase === 'playing') {
+        const pt = toLogical(e.clientX, e.clientY);
+        paintAtLogical(pt.x, pt.y);
+      }
+      return;
+    }
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    startDrawing(toLogical(e.clientX, e.clientY), e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary || !state.activeStroke) return;
+    e.preventDefault();
+    moveDrawing(toLogical(e.clientX, e.clientY), e.pointerId);
+  });
+  canvas.addEventListener('pointerup', (e) => { if (e.isPrimary) endDrawing(e.pointerId); });
+  canvas.addEventListener('pointercancel', (e) => { if (e.isPrimary) endDrawing(e.pointerId); });
+
+  function undo() {
+    if (state.mode === 'coloring') { undoColoring(); return; }
+    if (!state.strokes.length) return;
+    state.strokes.pop();
+    renderInk();
+    compositeInk();
+    playSfx('undo');
+    scheduleSave();
+    updateHud();
+  }
+
+  function clearBoard() {
+    if (state.mode === 'coloring') { clearColors(); return; }
+    if (!state.strokes.length) return;
+    state.strokes = [];
+    state.activeStroke = null;
+    renderInk();
+    compositeInk();
+    scheduleSave();
+    updateHud();
+    toast('画纸已清空');
+  }
+
+  // ---------- 卡通涂色 ----------
+  function areaAtTemplatePoint(tx, ty) {
+    const tpl = currentTemplate();
+    for (let i = tpl.areas.length - 1; i >= 0; i--) {
+      if (hitCtx.isPointInPath(tpl.areas[i].path, tx, ty)) return tpl.areas[i];
+    }
+    return null;
+  }
+
+  function paintAtLogical(lx, ly, erase = false) {
+    const tx = (lx - TPL_OX) / TPL_SCALE;
+    const ty = (ly - TPL_OY) / TPL_SCALE;
+    const area = areaAtTemplatePoint(tx, ty);
+    if (!area) return false;
+    const prev = state.colorFills[area.id] || null;
+    let next = null;
+    if (!erase && state.tool !== 'eraser') {
+      if (state.color === 'rainbow') {
+        const pool = FILL_COLORS.map(c => c.id);
+        next = pool[Math.floor(Math.random() * pool.length)];
+      } else {
+        next = state.color === 'ink' ? inkColor : state.color;
+      }
+    }
+    if (prev === next) return false;
+    state.colorHistory.push({ areaId: area.id, prev });
+    if (state.colorHistory.length > 100) state.colorHistory.shift();
+    if (next === null) delete state.colorFills[area.id];
+    else state.colorFills[area.id] = next;
+    playSfx('draw');
+    renderAll();
+    scheduleSave();
+    updateHud();
+    return true;
+  }
+
+  function undoColoring() {
+    const last = state.colorHistory.pop();
+    if (!last) return;
+    if (last.prev === null) delete state.colorFills[last.areaId];
+    else state.colorFills[last.areaId] = last.prev;
+    playSfx('undo');
+    renderAll();
+    scheduleSave();
+    updateHud();
+  }
+
+  function clearColors() {
+    if (!Object.keys(state.colorFills).length) return;
+    state.colorFills = {};
+    state.colorHistory = [];
+    renderAll();
+    scheduleSave();
+    updateHud();
+    toast('已清空颜色，可以重新涂色');
+  }
+
+  function applyDemoColors() {
+    const tpl = currentTemplate();
+    const history = [];
+    for (const a of tpl.areas) {
+      history.push({ areaId: a.id, prev: state.colorFills[a.id] || null });
+      state.colorFills[a.id] = a.ex || '#fde047';
+    }
+    state.colorHistory.push(...history);
+    if (state.colorHistory.length > 100) state.colorHistory.splice(0, state.colorHistory.length - 100);
+    playSfx('submit');
+    renderAll();
+    scheduleSave();
+    updateHud();
+    toast('已应用示例配色，也可以继续改色');
+  }
+
+  function switchTemplate(step = 0, id = null) {
+    const list = visibleTemplates();
+    const idx = list.findIndex(t => t.id === state.templateId);
+    const next = id
+      ? TEMPLATES.find(t => t.id === id)
+      : list[(idx + step + list.length) % list.length];
+    if (!next) return;
+    state.category = next.category;
+    state.templateId = next.id;
+    state.colorFills = {};
+    state.colorHistory = [];
+    state.mode = 'coloring';
+    state.phase = 'playing';
+    state.tool = 'brush';
+    state.prompt = next.name;
+    if (state.color === 'ink') state.color = '#ef4444';
+    closeDialog();
+    updateUI();
+    renderAll();
+    startBgm();
+    startLoop();
+    saveState();
+  }
+
+  function coloredCount() {
+    return currentTemplate().areas.filter(a => Boolean(state.colorFills[a.id])).length;
+  }
+
+  // ---------- 画廊与持久化 ----------
+  let saveTimer = null;
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 350);
+  }
+
+  function compactStrokes(strokes) {
+    return strokes.slice(-160).map(s => ({
+      t: s.tool, c: s.color, w: s.size,
+      p: s.points.map(pt => [pt.x, pt.y])
+    }));
+  }
+
+  function expandStrokes(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(s => ({
+      tool: s.t === 'eraser' ? 'eraser' : 'brush',
+      color: typeof s.c === 'string' ? s.c : 'ink',
+      size: Number(s.w) || 20,
+      points: Array.isArray(s.p) ? s.p.map(pt => ({ x: Number(pt[0]) || 0, y: Number(pt[1]) || 0 })) : []
+    })).filter(s => s.points.length > 0);
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        mode: state.mode,
+        phase: state.phase === 'playing' ? 'paused' : state.phase,
+        prompt: state.prompt,
+        templateId: state.templateId,
+        category: state.category,
+        colorFills: state.colorFills,
+        soundOn: state.soundOn,
+        tool: state.tool,
+        size: state.size,
+        color: state.color,
+        strokes: compactStrokes(state.strokes),
+        gallery: state.gallery
+      }));
+    } catch (_) {
+      try {
+        state.gallery = state.gallery.slice(0, 6);
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          mode: state.mode, prompt: state.prompt,
+          templateId: state.templateId, colorFills: state.colorFills,
+          strokes: compactStrokes(state.strokes), gallery: state.gallery
+        }));
+      } catch (__) { /* 存储不可用时继续游玩 */ }
+    }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      state.mode = d.mode === 'free' ? 'free' : 'coloring';
+      state.templateId = TEMPLATES.some(t => t.id === d.templateId) ? d.templateId : TEMPLATES[0].id;
+      state.category = CATEGORIES.some(c => c.id === d.category) ? d.category : currentTemplate().category;
+      state.colorFills = (d.colorFills && typeof d.colorFills === 'object') ? d.colorFills : {};
+      state.colorHistory = [];
+      state.prompt = state.mode === 'coloring' ? currentTemplate().name : '自由涂鸦';
+      state.soundOn = d.soundOn !== false;
+      state.tool = d.tool === 'eraser' ? 'eraser' : 'brush';
+      state.size = [10, 20, 38].includes(Number(d.size)) ? Number(d.size) : 20;
+      state.color = COLORS.some(c => c.id === d.color) ? d.color : 'ink';
+      state.strokes = expandStrokes(d.strokes);
+      state.gallery = Array.isArray(d.gallery) ? d.gallery.slice(0, 12) : [];
+      state.phase = 'playing';
+      renderInk();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function makeThumbnail(fillsOverride = null, tplOverride = null) {
+    const th = document.createElement('canvas');
+    th.width = 480;
+    th.height = 270;
+    const tctx = th.getContext('2d');
+    tctx.fillStyle = paperColor;
+    tctx.fillRect(0, 0, th.width, th.height);
+    if (state.mode === 'coloring' || tplOverride) {
+      const tpl = tplOverride || currentTemplate();
+      const fills = fillsOverride || state.colorFills;
+      const sc = Math.min((th.width * 0.92) / TPL_W, (th.height * 0.9) / TPL_H);
+      const ox = (th.width - TPL_W * sc) / 2;
+      const oy = (th.height - TPL_H * sc) / 2;
+      drawTemplate(tctx, tpl, fills, sc, ox, oy, paperColor, inkColor);
+    } else {
+      const scale = Math.min(th.width / LOGICAL_W, th.height / LOGICAL_H);
+      const ox = (th.width - LOGICAL_W * scale) / 2;
+      const oy = (th.height - LOGICAL_H * scale) / 2;
+      tctx.drawImage(inkCanvas, ox, oy, LOGICAL_W * scale, LOGICAL_H * scale);
+    }
+    return th.toDataURL('image/jpeg', 0.72);
+  }
+
+  function saveToGallery() {
+    const hasContent = state.mode === 'coloring' ? coloredCount() > 0 : state.strokes.length > 0;
+    if (!hasContent) {
+      toast('先涂点颜色或画几笔再保存吧');
+      return;
+    }
+    const item = {
+      id: Date.now() + '-' + Math.floor(Math.random() * 1000),
+      title: state.prompt || '自由涂鸦',
+      time: new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      thumb: makeThumbnail()
+    };
+    state.gallery.unshift(item);
+    if (state.gallery.length > 12) state.gallery.length = 12;
+    saveState();
+    playSfx('submit');
+    toast('已保存到画廊，可在「看画廊」中回看');
+    updateHud();
+  }
+
+  function deleteGalleryItem(id) {
+    state.gallery = state.gallery.filter(g => g.id !== id);
+    saveState();
+    showGalleryDialog();
+    updateHud();
+  }
+
+  // ---------- 提示与弹窗 ----------
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  function openDialog(type, html) {
+    state.dialogType = type;
+    state.gpFocusIndex = 0;
+    dialog.innerHTML = html;
+    overlay.classList.add('open');
+    updateGamepadFocus();
+    startLoop();
+  }
+
+  function closeDialog() {
+    state.dialogType = null;
+    overlay.classList.remove('open');
+    dialog.innerHTML = '';
+    if (state.phase === 'playing') startBgm();
+  }
+
+  function dialogButtons() {
+    return Array.from(dialog.querySelectorAll('button'));
+  }
+
+  function updateGamepadFocus() {
+    const btns = dialogButtons();
+    btns.forEach((b, i) => b.classList.toggle('gp-focus', i === state.gpFocusIndex));
+  }
+
+  function showPauseDialog(message) {
+    openDialog('pause', `
+      <div class="dialog-head"><h2>已暂停</h2><button class="close" data-act="close">关闭</button></div>
+      <p>${message}</p>
+      <p>当前画作与进度已自动保存，页面重载后也能接着画。</p>
+      <div class="dialog-actions">
+        <button class="primary" data-act="resume">继续涂鸦</button>
+        <button data-act="gallery">查看画廊</button>
+        <button data-act="help">操作说明</button>
+      </div>`);
+  }
+
+  function showWelcomeDialog() {
+    openDialog('welcome', `
+      <div class="dialog-head"><h2>欢迎来到涂鸦小画家</h2><button class="close" data-act="close">直接开始涂色</button></div>
+      <p>内置 32 张卡通线稿，其中交通工具 13 种（公交、消防车、警车、洒水车、高铁、飞机、救护车、轮船、直升机、挖掘机、自行车、帆船、小汽车），另有动物、食物、风景、太空与生活好物；选好颜色后轻点区域就能上色。</p>
+      <ul>
+        <li>卡通涂色：按分类选图、示例配色、撤销、清空、保存到画廊，全都能用手指完成。</li>
+        <li>横屏、分屏、全屏自动适配，深浅色跟随系统变化。</li>
+        <li>支持触屏和主流蓝牙手柄；画作自动保存，切后台或重开都能接着画。</li>
+      </ul>
+      <div class="dialog-actions">
+        <button class="primary" data-act="close">开始涂色</button>
+        <button data-act="free">自由涂鸦</button>
+        <button data-act="help">操作说明</button>
+      </div>`);
+  }
+
+  function showHelpDialog() {
+    openDialog('help', `
+      <div class="dialog-head"><h2>玩法与操作说明</h2><button class="close" data-act="close">关闭</button></div>
+      <p><strong>卡通涂色</strong>：内置 32 张卡通线稿（含 13 种交通工具），按分类选图、选色后轻点区域即可填色；<strong>自由涂鸦</strong>：不限时间，随心画画。</p>
+      <ul>
+        <li>触屏：涂色模式点区域上色、选橡皮点区域擦除；绘画模式单指直接画。工具栏可换图、示例配色、撤销、清空、保存。背景播放轻快童谣，点右上角「声音」可开关。</li>
+        <li>蓝牙手柄：支持标准 Gamepad API（Xbox / HID 模式）。方向键或左摇杆移动光标，A 键涂色/按住绘画，B 键擦除，X 撤销，Y 换色，LB/RB 切换卡通图或调粗细，Start 保存画作，Back 暂停；弹窗中方向键选择、A 确认。</li>
+        <li>不支持或非标准映射的手柄会给出提示；手柄断开不影响触屏操作。</li>
+        <li>页面切到后台会自动暂停并保留进度；深浅色、横屏/分屏/全屏均自动适配。</li>
+      </ul>
+      <div class="dialog-actions"><button class="primary" data-act="close">知道了</button></div>`);
+  }
+
+  function showGalleryDialog() {
+    const cards = state.gallery.length
+      ? `<div class="gallery-grid">${state.gallery.map(g => `
+          <div class="gallery-card">
+            <img src="${g.thumb}" alt="${g.title}">
+            <div class="meta">
+              <span>${g.title} · ${g.time}</span>
+              <button data-del="${g.id}">删除</button>
+            </div>
+          </div>`).join('')}</div>`
+      : '<div class="gallery-empty">画廊还是空的，画一幅保存进来吧！</div>';
+    openDialog('gallery', `
+      <div class="dialog-head"><h2>我的画廊</h2><button class="close" data-act="close">关闭</button></div>
+      ${cards}
+      <div class="dialog-actions"><button class="primary" data-act="close">返回涂鸦</button></div>`);
+  }
+
+  dialog.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) { deleteGalleryItem(del.getAttribute('data-del')); return; }
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.getAttribute('data-act');
+    playSfx('click');
+    if (act === 'close') closeDialog();
+    else if (act === 'resume') resumeGame();
+    else if (act === 'free') startFree();
+    else if (act === 'save') saveToGallery();
+    else if (act === 'help') showHelpDialog();
+    else if (act === 'gallery') showGalleryDialog();
+    updateUI();
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay && state.dialogType === 'help') closeDialog();
+  });
+
+  // ---------- 手柄支持（二排/后排屏） ----------
+  function cycleColor(dir) {
+    const idx = COLORS.findIndex(c => c.id === state.color);
+    state.color = COLORS[(idx + dir + COLORS.length) % COLORS.length].id;
+    updateUI();
+  }
+
+  function cycleSize(dir) {
+    const sizes = [10, 20, 38];
+    const idx = sizes.indexOf(state.size);
+    state.size = sizes[(idx + dir + sizes.length) % sizes.length];
+    updateUI();
+  }
+
+  function pollGamepad(dt) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let pad = null;
+    for (const p of pads) { if (p && p.connected) { pad = p; break; } }
+    if (!pad) {
+      state.gamepadSeen = false;
+      state.gpCursor = null;
+      return;
+    }
+    if (!state.gamepadSeen) {
+      state.gamepadSeen = true;
+      toast('已连接蓝牙手柄，可用方向键移动光标、A 键涂色或绘画');
+      if (pad.mapping !== 'standard' && !state.gamepadWarned) {
+        state.gamepadWarned = true;
+        toast('当前手柄映射未标准识别，建议使用 Xbox / HID 模式蓝牙手柄');
+      }
+    }
+    const pressed = (i) => Boolean(pad.buttons[i] && pad.buttons[i].pressed);
+    const p = state.gpPrev || {};
+    const just = (i) => pressed(i) && !p[i];
+    const ax = (pad.axes && pad.axes[0]) || 0;
+    const ay = (pad.axes && pad.axes[1]) || 0;
+    const dx = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0) + (Math.abs(ax) > 0.22 ? ax : 0);
+    const dy = (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0) + (Math.abs(ay) > 0.22 ? ay : 0);
+
+    if (overlay.classList.contains('open')) {
+      const btns = dialogButtons();
+      if (btns.length) {
+        if (just(12) || just(14)) { state.gpFocusIndex = (state.gpFocusIndex - 1 + btns.length) % btns.length; updateGamepadFocus(); }
+        if (just(13) || just(15)) { state.gpFocusIndex = (state.gpFocusIndex + 1) % btns.length; updateGamepadFocus(); }
+        if (just(0)) btns[state.gpFocusIndex].click();
+        if (just(1)) closeDialog();
+      }
+    } else if (state.phase === 'playing') {
+      if (!state.gpCursor) state.gpCursor = { x: LOGICAL_W / 2, y: LOGICAL_H / 2 };
+      const speed = 760 * (dt / 1000);
+      state.gpCursor.x = Math.max(0, Math.min(LOGICAL_W, state.gpCursor.x + dx * speed));
+      state.gpCursor.y = Math.max(0, Math.min(LOGICAL_H, state.gpCursor.y + dy * speed));
+      if (state.mode === 'coloring') {
+        if (just(0)) paintAtLogical(state.gpCursor.x, state.gpCursor.y, false);
+        if (just(1)) paintAtLogical(state.gpCursor.x, state.gpCursor.y, true);
+        if (just(2)) undo();
+        if (just(3)) cycleColor(1);
+        if (just(4)) switchTemplate(-1);
+        if (just(5)) switchTemplate(1);
+        if (just(9)) saveToGallery();
+        if (just(8)) pauseGame(false);
+        renderAll();
+      } else if (pressed(0)) {
+        if (!state.activeStroke || state.activePointerId !== 'gamepad') {
+          endDrawing(null);
+          state.tool = 'brush';
+          updateUI();
+          startDrawing({ x: state.gpCursor.x, y: state.gpCursor.y }, 'gamepad');
+        } else {
+          moveDrawing({ x: state.gpCursor.x, y: state.gpCursor.y }, 'gamepad');
+        }
+      } else if (pressed(1)) {
+        if (!state.activeStroke || state.activePointerId !== 'gamepad') {
+          endDrawing(null);
+          state.tool = 'eraser';
+          updateUI();
+          startDrawing({ x: state.gpCursor.x, y: state.gpCursor.y }, 'gamepad');
+        } else {
+          moveDrawing({ x: state.gpCursor.x, y: state.gpCursor.y }, 'gamepad');
+        }
+      } else if (state.activeStroke && state.activePointerId === 'gamepad') {
+        endDrawing(null);
+      }
+      if (just(2)) undo();
+      if (just(3)) cycleColor(1);
+      if (just(4)) cycleSize(-1);
+      if (just(5)) cycleSize(1);
+      if (just(9)) saveToGallery();
+      if (just(8)) pauseGame(false);
+      compositeInk();
+    } else if (state.phase === 'paused' && just(9)) {
+      resumeGame();
+    }
+    state.gpPrev = pad.buttons.map(b => Boolean(b.pressed));
+  }
+
+  window.addEventListener('gamepadconnected', (e) => {
+    if (e.gamepad && e.gamepad.mapping !== 'standard') {
+      toast('当前手柄映射未标准识别，建议使用 Xbox / HID 模式蓝牙手柄');
+    }
+  });
+
+  // ---------- 全屏、深浅色、可见性与尺寸变化 ----------
+  function updateFullscreenBtn() {
+    $('btnFullscreen').textContent = document.fullscreenElement ? '退出全屏' : '全屏';
+  }
+
+  async function toggleFullscreen() {
+    if (!document.fullscreenEnabled) {
+      toast('当前浏览器暂不支持全屏，已在当前可见区域继续游玩');
+      return;
+    }
+    try {
+      if (!document.fullscreenElement) {
+        if (!document.documentElement.requestFullscreen) {
+          toast('当前浏览器全屏接口不可用，已在当前可见区域继续游玩');
+          return;
+        }
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+      requestAnimationFrame(resizeCanvas);
+    } catch (_) {
+      toast('全屏请求未获允许，已在当前可见区域继续游玩');
+      updateFullscreenBtn();
+    }
+  }
+
+  document.addEventListener('fullscreenchange', () => { updateFullscreenBtn(); requestAnimationFrame(resizeCanvas); });
+  document.addEventListener('fullscreenerror', () => toast('全屏请求未获允许，已在当前可见区域继续游玩'));
+
+  function onThemeChange() {
+    syncThemeColors();
+    renderInk(); // 墨色笔触随深浅模式重绘
+    renderAll();
+    buildTemplateGrid(); // 卡通缩略图同步跟随深浅模式
+  }
+  if (darkQuery.addEventListener) darkQuery.addEventListener('change', onThemeChange);
+  else if (darkQuery.addListener) darkQuery.addListener(onThemeChange);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      endDrawing(null);
+      cancelLoop();
+      bgm.pause();
+      if (state.phase === 'playing') {
+        state.pausedBySystem = true;
+        state.phase = 'paused';
+        updateUI();
+      }
+      saveState();
+    } else {
+      if (state.pausedBySystem && state.phase === 'paused') {
+        state.pausedBySystem = false;
+        state.phase = 'playing';
+        closeDialog();
+        updateUI();
+        renderAll();
+        startBgm();
+      }
+      startLoop();
+    }
+  });
+
+  const ro = window.ResizeObserver ? new ResizeObserver(resizeCanvas) : null;
+  if (ro) ro.observe(stage);
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+  window.addEventListener('pagehide', () => { endDrawing(null); saveState(); });
+
+  // ---------- 控件绑定 ----------
+  function buildSwatches() {
+    const box = $('swatches');
+    box.innerHTML = '';
+    for (const c of COLORS) {
+      const b = document.createElement('button');
+      b.className = 'swatch' + (c.id === 'ink' ? ' ink' : '') + (c.id === 'rainbow' ? ' rainbow' : '');
+      b.dataset.color = c.id;
+      b.title = c.label;
+      b.setAttribute('aria-label', '颜色：' + c.label);
+      if (c.id !== 'ink' && c.id !== 'rainbow') b.style.background = c.id;
+      b.addEventListener('click', () => {
+        state.color = c.id;
+        state.tool = 'brush';
+        playSfx('click');
+        updateUI();
+      });
+      box.appendChild(b);
+    }
+  }
+
+  function buildTemplateGrid() {
+    const catBox = $('categoryGrid');
+    catBox.innerHTML = '';
+    for (const cat of CATEGORIES) {
+      const b = document.createElement('button');
+      b.className = 'category-btn' + (cat.id === state.category ? ' active' : '');
+      b.dataset.cat = cat.id;
+      b.textContent = cat.name;
+      b.addEventListener('click', () => {
+        playSfx('click');
+        state.category = cat.id;
+        const list = visibleTemplates();
+        if (!list.some(t => t.id === state.templateId)) {
+          state.templateId = list[0].id;
+          state.colorFills = {};
+          state.colorHistory = [];
+          state.prompt = list[0].name;
+          updateHud();
+          renderAll();
+        }
+        buildTemplateGrid();
+        saveState();
+      });
+      catBox.appendChild(b);
+    }
+
+    const box = $('templateGrid');
+    box.innerHTML = '';
+    for (const tpl of visibleTemplates()) {
+      const examples = {};
+      for (const a of tpl.areas) examples[a.id] = a.ex;
+      const b = document.createElement('button');
+      b.className = 'template-btn' + (tpl.id === state.templateId ? ' active' : '');
+      b.dataset.tpl = tpl.id;
+      b.title = tpl.name;
+      const img = document.createElement('img');
+      img.src = makeThumbnail(examples, tpl);
+      img.alt = tpl.name;
+      const label = document.createElement('span');
+      label.textContent = tpl.name;
+      b.appendChild(img);
+      b.appendChild(label);
+      b.addEventListener('click', () => {
+        playSfx('click');
+        switchTemplate(0, tpl.id);
+      });
+      box.appendChild(b);
+    }
+  }
+
+  $('tabColoring').addEventListener('click', () => {
+    playSfx('click');
+    if (state.mode === 'coloring') {
+      if (state.phase === 'paused') resumeGame();
+      else if (state.phase !== 'playing') { state.phase = 'playing'; closeDialog(); updateUI(); startBgm(); startLoop(); }
+      else toast('当前已是卡通涂色模式');
+      return;
+    }
+    state.mode = 'coloring';
+    state.phase = 'playing';
+    state.prompt = currentTemplate().name;
+    state.tool = 'brush';
+    if (state.color === 'ink') state.color = '#ef4444';
+    closeDialog();
+    updateUI();
+    renderAll();
+    startBgm();
+    startLoop();
+    saveState();
+  });
+
+  $('tabFree').addEventListener('click', () => {
+    playSfx('click');
+    if (state.mode === 'free') {
+      if (state.phase === 'paused') resumeGame();
+      else if (state.phase === 'playing') toast('当前已是自由涂鸦模式');
+      else startFree();
+      return;
+    }
+    if (state.mode === 'coloring' && coloredCount()) saveToGallery();
+    else if (state.strokes.length) saveToGallery();
+    startFree();
+  });
+
+  $('toolBrush').addEventListener('click', () => { state.tool = 'brush'; playSfx('click'); updateUI(); });
+  $('toolEraser').addEventListener('click', () => { state.tool = 'eraser'; playSfx('click'); updateUI(); });
+  document.querySelectorAll('.size-btn').forEach(b => b.addEventListener('click', () => {
+    state.size = Number(b.dataset.size);
+    playSfx('click');
+    updateUI();
+  }));
+  $('btnDemo').addEventListener('click', () => { playSfx('click'); applyDemoColors(); });
+  $('btnUndo').addEventListener('click', undo);
+  $('btnClear').addEventListener('click', clearBoard);
+  $('btnSave').addEventListener('click', saveToGallery);
+  $('btnGallery').addEventListener('click', () => { playSfx('click'); showGalleryDialog(); });
+  $('btnHelp').addEventListener('click', () => { playSfx('click'); showHelpDialog(); });
+  $('btnSound').addEventListener('click', () => {
+    state.soundOn = !state.soundOn;
+    bgm.muted = !state.soundOn;
+    if (state.soundOn) startBgm(); else bgm.pause();
+    playSfx('click');
+    updateUI();
+    saveState();
+  });
+  $('btnFullscreen').addEventListener('click', toggleFullscreen);
+  $('btnPause').addEventListener('click', () => {
+    playSfx('click');
+    if (state.phase === 'paused') resumeGame();
+    else if (state.phase === 'playing') pauseGame(false);
+    else showHelpDialog();
+  });
+  $('btnSubmit').addEventListener('click', saveToGallery);
+  $('btnSkip').addEventListener('click', () => {
+    playSfx('click');
+    if (state.mode === 'coloring') {
+      if (coloredCount() > 0) saveToGallery();
+      switchTemplate(1);
+    } else {
+      clearBoard();
+    }
+  });
+
+  // ---------- 启动 ----------
+  buildBgm();
+  buildSwatches();
+  syncThemeColors();
+  const restored = loadState();
+  if (!restored) state.prompt = currentTemplate().name;
+  state.phase = 'playing';
+  if (state.mode === 'coloring' && state.color === 'ink') state.color = '#ef4444';
+  buildTemplateGrid();
+  updateUI();
+  updateFullscreenBtn();
+  resizeCanvas();
+  if (restored) startLoop();
+  else showWelcomeDialog();
+  // 首次用户交互后解锁并播放童谣背景音乐，适配浏览器自动播放策略
+  const unlockBgm = () => { if (state.phase !== 'paused') startBgm(); };
+  window.addEventListener('click', unlockBgm, { once: true });
+  window.addEventListener('keydown', unlockBgm, { once: true });
+})();
+</script>
+</body>
+</html>
